@@ -74,7 +74,12 @@ private fun AnPS3App() {
     var revealLibrary by remember { mutableStateOf(false) }
     var revealAddButton by remember { mutableStateOf(false) }
     var focusedControl by remember { mutableStateOf("") }
-    var pressedButtons by remember { mutableStateOf(setOf<VirtualButton>()) }\n    var pendingBinUri by remember { mutableStateOf<Uri?>(null) }\n    var pendingBinName by remember { mutableStateOf("") }\n    var pendingGameName by remember { mutableStateOf("") }\n    var pendingCueUri by remember { mutableStateOf<Uri?>(null) }\n    var installerError by remember { mutableStateOf("") }
+    var pressedButtons by remember { mutableStateOf(setOf<VirtualButton>()) }
+    var pendingBinUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingBinName by remember { mutableStateOf("") }
+    var pendingGameName by remember { mutableStateOf("") }
+    var pendingCueUri by remember { mutableStateOf<Uri?>(null) }
+    var installerError by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         if (soundEnabled) {
