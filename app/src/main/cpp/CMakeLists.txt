@@ -5,3 +5,8 @@ add_library(psxbridge SHARED psx_bridge.cpp)
 target_compile_features(psxbridge PRIVATE cxx_std_17)
 target_compile_options(psxbridge PRIVATE -Wall -Wextra)
 target_link_libraries(psxbridge PRIVATE android log dl)
+
+add_library(ps2bridge SHARED ps2_bridge.cpp)
+target_compile_features(ps2bridge PRIVATE cxx_std_17)
+target_compile_options(ps2bridge PRIVATE -Wall -Wextra)
+target_link_libraries(ps2bridge PRIVATE android log dl EGL GLESv3)
