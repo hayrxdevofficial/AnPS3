@@ -8,9 +8,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -36,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.documentfile.provider.DocumentFile
 
 private data class GameEntry(val name: String, val uri: Uri, val extension: String)
@@ -57,9 +63,32 @@ private fun AnPS3App() {
     var showAccount by remember { mutableStateOf(false) }
     var controlMode by remember { mutableStateOf(prefs.getString("controls", "Авто") ?: "Авто") }
     var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
+    var startupScreen by remember { mutableStateOf(true) }
+    var revealHeader by remember { mutableStateOf(false) }
+    var revealLibrary by remember { mutableStateOf(false) }
+    var revealAddButton by remember { mutableStateOf(false) }
+    var activeControl by remember { mutableStateOf("add") }
 
     LaunchedEffect(Unit) {
-        if (soundEnabled) playSound(context, R.raw.ps3_startup)
+        if (soundEnabled) {
+            playSound(context, R.raw.ps3_startup) { startupScreen = false }
+            delay(8000)
+            startupScreen = false
+        } else {
+            delay(350)
+            startupScreen = false
+        }
+    }
+
+    LaunchedEffect(startupScreen) {
+        if (!startupScreen) {
+            delay(120)
+            revealHeader = true
+            delay(180)
+            revealLibrary = true
+            delay(220)
+            revealAddButton = true
+        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -84,21 +113,25 @@ private fun AnPS3App() {
             if (selected >= 0) Color(0xFF173D64) else Color(0xFF142B49),
             Color(0xFF0B1424), Color(0xFF070C15)
         )))) {
+            AnimatedVisibility(visible = !startupScreen, enter = fadeIn(tween(450)) + slideInVertically(initialOffsetY = { it / 18 }, animationSpec = tween(450))) {
             Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+                AnimatedVisibility(visible = revealHeader, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { -it / 5 })) {
                 Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("AnPS3", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    IconButton(onClick = { showAccount = true }) {
+                    IconButton(onClick = { activeControl = "account"; showAccount = true }, modifier = Modifier.border(if (activeControl == "account") BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))) {
                         Icon(Icons.Default.Person, "Аккаунт", tint = Color.White)
                     }
-                    IconButton(onClick = { showSettings = true }) {
+                    IconButton(onClick = { activeControl = "settings"; showSettings = true }, modifier = Modifier.border(if (activeControl == "settings") BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))) {
                         Icon(Icons.Default.Settings, "Настройки", tint = Color.White)
                     }
                 }
+                }
 
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                AnimatedVisibility(visible = revealLibrary, modifier = Modifier.weight(1f), enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 10 })) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
                     if (games.isEmpty()) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("ТВОЯ ИГРОВАЯ БИБЛИОТЕКА", color = Color(0xFFBBD7F5), fontSize = 13.sp, letterSpacing = 2.sp)
@@ -148,6 +181,7 @@ private fun AnPS3App() {
                     }
                 }
 
+                }
                 val chosen = games.getOrNull(selected)
                 if (chosen != null) {
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -156,19 +190,28 @@ private fun AnPS3App() {
                     }
                 }
 
-                Button(onClick = { picker.launch(arrayOf("*/*")) },
+                AnimatedVisibility(visible = revealAddButton, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 })) {
+                Button(onClick = { activeControl = "add"; picker.launch(arrayOf("*/*")) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp).height(58.dp),
                     shape = RoundedCornerShape(17.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF2365A4),
                         contentColor = Color.White
                     ),
-                    border = null,
+                    border = BorderStroke(2.dp, if (activeControl == "add") Color(0xFF55B7FF) else Color(0x6655B7FF)),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 5.dp)
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(23.dp))
                     Spacer(Modifier.width(9.dp))
                     Text("Add App", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                }
+            }
+            }
+
+            if (startupScreen) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF0066B3)), contentAlignment = Alignment.Center) {
+                    Text("AnPS3", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -215,13 +258,15 @@ private fun AnPS3App() {
     }
 }
 
-private fun playSound(context: android.content.Context, soundRes: Int) {
+private fun playSound(context: android.content.Context, soundRes: Int, onComplete: () -> Unit = {}) {
     try {
         MediaPlayer.create(context, soundRes)?.apply {
-            setOnCompletionListener { player -> player.release() }
+            setOnCompletionListener { player -> player.release(); onComplete() }
+            setOnErrorListener { player, _, _ -> player.release(); onComplete(); true }
             start()
         }
     } catch (_: Exception) {
+        onComplete()
         // Audio is optional; the interface remains usable if playback is unavailable.
     }
 }
