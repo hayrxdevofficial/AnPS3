@@ -275,6 +275,15 @@ private fun AnPS3App() {
             }
             }
 
+            if (pressedButtons.isNotEmpty() && !startupScreen) {
+                Text(
+                    "Ввод: " + pressedButtons.joinToString(" + ") { it.displayName },
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 86.dp)
+                )
+            }
+
             if (startupScreen) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF0066B3)), contentAlignment = Alignment.Center) {
                     Text("AnPS3", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
