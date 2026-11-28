@@ -152,7 +152,7 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
         val audioTrack = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-            .setBufferSizeInBytes(maxOf(minBuffer, 16384))
+            .setBufferSizeInBytes(maxOf(minBuffer * 2, 32768))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         audioTrack.play()
@@ -160,8 +160,11 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
         while (isActive) {
             val frame = withContext(Dispatchers.Default) {
                 if (!paused) PsxNative.nativeRunFrame()
-                val audio = PsxNative.nativeReadAudio(8192)
-                if (audioEnabled && !paused && audio.isNotEmpty()) audioTrack.write(audio, 0, audio.size, AudioTrack.WRITE_NON_BLOCKING)
+                val audio = PsxNative.nativeReadAudio(4096)
+                if (audioEnabled && !paused && audio.isNotEmpty()) {
+                    // Blocking writes avoid silently dropping samples when AudioTrack's queue is briefly full.
+                    audioTrack.write(audio, 0, audio.size, AudioTrack.WRITE_BLOCKING)
+                }
                 val pixels = PsxNative.nativeGetFrame()
                 val width = PsxNative.nativeGetWidth()
                 val height = PsxNative.nativeGetHeight()
