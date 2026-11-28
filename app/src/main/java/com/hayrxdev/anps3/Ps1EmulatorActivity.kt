@@ -106,26 +106,46 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
 
         val prepared = withContext(Dispatchers.IO) {
             runCatching {
-                val binName = if (binUri.scheme == "file") File(binUri.path!!).name else DocumentFile.fromSingleUri(context, binUri)?.name
-                    ?: error("Не удалось определить имя BIN")
-                val cueName = if (cueUri.scheme == "file") File(cueUri.path!!).name else DocumentFile.fromSingleUri(context, cueUri)?.name ?: "game.cue"
-                val safeBinName = File(binName).name
-                val safeCueName = File(cueName).name
-                val gameDir = File(context.filesDir, "ps1/${safeBinName.hashCode().toUInt().toString(16)}")
-                gameDir.mkdirs()
-                val binFile = File(gameDir, safeBinName)
-                val binInput = if (binUri.scheme == "file") File(binUri.path!!).inputStream() else context.contentResolver.openInputStream(binUri)
-                binInput?.use { input -> binFile.outputStream().use { output -> input.copyTo(output) } }
-                    ?: error("Не удалось прочитать BIN")
-                val cueInput = if (cueUri.scheme == "file") File(cueUri.path!!).inputStream() else context.contentResolver.openInputStream(cueUri)
-                val cueText = cueInput?.bufferedReader()?.use { it.readText() } ?: error("Не удалось прочитать CUE")
-                val fileLine = Regex("(?im)^\\s*FILE\\s+(?:\"[^\"]+\"|\\S+)\\s+BINARY\\s*$")
-                val matches = fileLine.findAll(cueText).toList()
-                if (matches.size != 1) error("Пока поддерживается CUE с одной дорожкой BIN.")
-                val patchedCue = fileLine.replace(cueText, "FILE \"$safeBinName\" BINARY")
-                val cueFile = File(gameDir, safeCueName)
-                cueFile.writeText(patchedCue)
-                cueFile.absolutePath
+                if (cueUri.scheme == "file") {
+                    val cueFile = File(cueUri.path ?: error("Путь к CUE пуст")).canonicalFile
+                    require(cueFile.isFile) { "CUE-файл не найден во внутренней папке игры" }
+                    val cueText = cueFile.readText()
+                    val fileRegex = Regex("""(?im)^\\s*FILE\\s+(?:"([^"]+)"|(\\S+))\\s+(\\S+)\\s*$""")
+                    val files = fileRegex.findAll(cueText).toList()
+                    require(files.isNotEmpty()) { "В CUE не найдены команды FILE" }
+                    files.forEach { match ->
+                        val groups = match.groupValues
+                        val relativeName = if (groups[1].isNotBlank()) groups[1] else groups[2]
+                        val fileType = groups[3].uppercase()
+                        require(fileType == "BINARY") { "Неподдерживаемый тип дорожки: $fileType" }
+                        val referenced = File(cueFile.parentFile, relativeName).canonicalFile
+                        require(referenced.toPath().startsWith(cueFile.parentFile.canonicalFile.toPath()) && referenced.isFile) {
+                            "Не найден BIN-файл дорожки: $relativeName"
+                        }
+                    }
+                    cueFile.absolutePath
+                } else {
+                    // Совместимость со старыми записями библиотеки, созданными выбором одного BIN и одного CUE.
+                    val binName = DocumentFile.fromSingleUri(context, binUri)?.name ?: error("Не удалось определить имя BIN")
+                    val cueName = DocumentFile.fromSingleUri(context, cueUri)?.name ?: "game.cue"
+                    val safeBinName = File(binName).name
+                    val safeCueName = File(cueName).name
+                    val gameDir = File(context.filesDir, "ps1/legacy-${safeBinName.hashCode().toUInt().toString(16)}")
+                    gameDir.mkdirs()
+                    val binFile = File(gameDir, safeBinName)
+                    val binInput = context.contentResolver.openInputStream(binUri)
+                    binInput?.use { input -> binFile.outputStream().use { output -> input.copyTo(output) } }
+                        ?: error("Не удалось прочитать BIN")
+                    val cueInput = context.contentResolver.openInputStream(cueUri)
+                    val cueText = cueInput?.bufferedReader()?.use { it.readText() } ?: error("Не удалось прочитать CUE")
+                    val fileRegex = Regex("""(?im)^\\s*FILE\\s+(?:"([^"]+)"|(\\S+))\\s+(\\S+)\\s*$""")
+                    val files = fileRegex.findAll(cueText).toList()
+                    require(files.size == 1) { "Для CUE с несколькими BIN выбери папку игры через Add App." }
+                    val patchedCue = fileRegex.replace(cueText, "FILE \"$safeBinName\" BINARY")
+                    val cueFile = File(gameDir, safeCueName)
+                    cueFile.writeText(patchedCue)
+                    cueFile.absolutePath
+                }
             }
         }
 
