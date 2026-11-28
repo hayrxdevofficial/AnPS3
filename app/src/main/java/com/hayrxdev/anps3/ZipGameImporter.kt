@@ -42,10 +42,10 @@ object ZipGameImporter {
         val cue = root.walkTopDown().firstOrNull { it.isFile && it.extension.equals("cue", true) }
             ?: error("В ZIP не найден CUE-файл. Для PS1 нужен комплект BIN/CUE.")
         val cueText = cue.readText()
-        val fileRegex = Regex("""(?im)^\\s*FILE\\s+(?:"([^"]+)"|(\\S+))\\s+(\\S+)\\s*$""")
+        val fileRegex = Regex("""(?im)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+(\S+)\s*$""")
         val fileMatches = fileRegex.findAll(cueText).toList()
         if (fileMatches.isEmpty()) error("В CUE не найдены команды FILE.")
-        if (!Regex("""(?im)^\\s*TRACK\\s+\\d+\\s+""").containsMatchIn(cueText)) {
+        if (!Regex("""(?im)^\s*TRACK\s+\d+\s+""").containsMatchIn(cueText)) {
             error("В CUE не найдены дорожки TRACK.")
         }
 
