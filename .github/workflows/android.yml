@@ -27,7 +27,7 @@ jobs:
           git clone --depth 1 --recurse-submodules https://github.com/libretro/pcsx_rearmed.git /tmp/pcsx_rearmed
           NDK_DIR="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          make -C /tmp/pcsx_rearmed -f Makefile.libretro -j2 platform=arm64 DYNAREC=lightrec ALLOW_LIGHTREC_ON_ARM=1 \
+          make -C /tmp/pcsx_rearmed -f Makefile.libretro -j2 platform=arm64 DYNAREC=lightrec ALLOW_LIGHTREC_ON_ARM=1 LIBPTHREAD= USE_LIBRETRO_VFS=0 \
             CC="$TOOLCHAIN/aarch64-linux-android24-clang" \
             CXX="$TOOLCHAIN/aarch64-linux-android24-clang++" \
             AR="$TOOLCHAIN/llvm-ar" \
