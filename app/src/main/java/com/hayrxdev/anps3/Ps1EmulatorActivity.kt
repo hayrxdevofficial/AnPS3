@@ -34,7 +34,8 @@ object PsxNative {
     external fun nativeGetWidth(): Int
     external fun nativeGetHeight(): Int
     external fun nativeSetButton(id: Int, down: Boolean)
-    external fun nativeGetLastError(): String\n    external fun nativeUnload()
+    external fun nativeGetLastError(): String
+    external fun nativeUnload()
 }
 
 class Ps1EmulatorActivity : ComponentActivity() {
@@ -128,7 +129,8 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
             runCatching { PsxNative.nativeLoad(corePath, cuePath, systemDir.absolutePath, saveDir.absolutePath) }.getOrDefault(false)
         }
         if (!loaded) {
-            val detail = PsxNative.nativeGetLastError()\n            status = if (detail.isBlank()) "Не удалось загрузить игру: причина не определена." else "Не удалось загрузить игру: $detail"
+            val detail = PsxNative.nativeGetLastError()
+            status = if (detail.isBlank()) "Не удалось загрузить игру: причина не определена." else "Не удалось загрузить игру: $detail"
             return@LaunchedEffect
         }
         status = "Игра запущена • H / Enter — Start"
