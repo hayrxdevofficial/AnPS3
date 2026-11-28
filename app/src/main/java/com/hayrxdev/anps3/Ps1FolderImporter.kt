@@ -26,7 +26,7 @@ object Ps1FolderImporter {
                 }
                 val relPath = if (relative.isEmpty()) name else "$relative/$name"
                 val target = File(root, relPath).canonicalFile
-                require(target.toPath().startsWith(rootCanonical.toPath())) { "Недопустимый путь в папке игры" }
+                require(target.canonicalPath == rootCanonical.canonicalPath || target.canonicalPath.startsWith(rootCanonical.canonicalPath + File.separator) { "Недопустимый путь в папке игры" }
                 if (child.isDirectory) {
                     target.mkdirs()
                     copyTree(child, relPath)
@@ -67,7 +67,7 @@ object Ps1FolderImporter {
             val fileType = groups[3].uppercase()
             require(fileType == "BINARY") { "Пока поддерживаются BIN-дорожки типа BINARY (найдено $fileType)" }
             val referenced = File(cue.parentFile, relativeName).canonicalFile
-            require(referenced.toPath().startsWith(rootCanonical.toPath())) { "CUE ссылается за пределы папки игры" }
+            require(referenced.canonicalPath.startsWith(rootCanonical.canonicalPath + File.separator) { "CUE ссылается за пределы папки игры" }
             require(referenced.isFile && referenced.length() > 0L) {
                 "Не найден файл дорожки из CUE: $relativeName"
             }
