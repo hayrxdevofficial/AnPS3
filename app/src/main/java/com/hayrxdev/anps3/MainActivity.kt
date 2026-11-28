@@ -128,9 +128,11 @@ private fun AnPSApp() {
                     if (existing >= 0) games[existing] = entry else games.add(entry)
                     selected = games.indexOf(entry)
                     zipImportStatus = "Добавлено: ${entry.name} • все дорожки CUE проверены"
+                    android.widget.Toast.makeText(context, "Добавлена игра: ${entry.name}", android.widget.Toast.LENGTH_LONG).show()
                 }.onFailure {
                     zipImportStatus = "Ошибка импорта: ${it.message ?: "не удалось прочитать папку"}"
                     installerError = zipImportStatus
+                    android.widget.Toast.makeText(context, zipImportStatus, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
