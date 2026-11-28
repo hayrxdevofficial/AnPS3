@@ -16,6 +16,24 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build PCSX-ReARMed PS1 core
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/libretro/pcsx_rearmed.git /tmp/pcsx_rearmed
+          NDK_DIR="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          make -C /tmp/pcsx_rearmed -f Makefile.libretro -j2 platform=arm64 DYNAREC=lightrec ALLOW_LIGHTREC_ON_ARM=1 \
+            CC="$TOOLCHAIN/aarch64-linux-android24-clang" \
+            CXX="$TOOLCHAIN/aarch64-linux-android24-clang++" \
+            AR="$TOOLCHAIN/llvm-ar" \
+            STRIP="$TOOLCHAIN/llvm-strip"
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp /tmp/pcsx_rearmed/pcsx_rearmed_libretro.so app/src/main/jniLibs/arm64-v8a/libpcsx_rearmed_libretro.so
+          mkdir -p app/src/main/assets/licenses
+          cp /tmp/pcsx_rearmed/COPYING app/src/main/assets/licenses/PCSX-ReARMed-COPYING
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
