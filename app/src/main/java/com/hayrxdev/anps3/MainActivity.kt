@@ -17,6 +17,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -37,7 +40,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.pointer.pointerMoveFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,10 +71,7 @@ private fun AnPS3App() {
     var revealHeader by remember { mutableStateOf(false) }
     var revealLibrary by remember { mutableStateOf(false) }
     var revealAddButton by remember { mutableStateOf(false) }
-    var hoveredControl by remember { mutableStateOf("") }
     var focusedControl by remember { mutableStateOf("") }
-    var hoveredGame by remember { mutableIntStateOf(-1) }
-    var focusedGame by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(Unit) {
         if (soundEnabled) {
@@ -126,28 +125,28 @@ private fun AnPS3App() {
                     Column(Modifier.weight(1f)) {
                         Text("AnPS3", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    val accountHighlighted = hoveredControl == "account" || focusedControl == "account"
+                    val accountInteraction = remember { MutableInteractionSource() }
+                    val accountHovered by accountInteraction.collectIsHoveredAsState()
+                    val accountHighlighted = accountHovered || focusedControl == "account"
                     IconButton(
                         onClick = { showAccount = true },
+                        interactionSource = accountInteraction,
                         modifier = Modifier
+                            .hoverable(accountInteraction)
                             .onFocusChanged { if (it.isFocused) focusedControl = "account" else if (focusedControl == "account") focusedControl = "" }
-                            .pointerMoveFilter(
-                                onEnter = { hoveredControl = "account"; true },
-                                onExit = { if (hoveredControl == "account") hoveredControl = ""; true }
-                            )
                             .border(if (accountHighlighted) BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))
                     ) {
                         Icon(Icons.Default.Person, "Аккаунт", tint = Color.White)
                     }
-                    val settingsHighlighted = hoveredControl == "settings" || focusedControl == "settings"
+                    val settingsInteraction = remember { MutableInteractionSource() }
+                    val settingsHovered by settingsInteraction.collectIsHoveredAsState()
+                    val settingsHighlighted = settingsHovered || focusedControl == "settings"
                     IconButton(
                         onClick = { showSettings = true },
+                        interactionSource = settingsInteraction,
                         modifier = Modifier
+                            .hoverable(settingsInteraction)
                             .onFocusChanged { if (it.isFocused) focusedControl = "settings" else if (focusedControl == "settings") focusedControl = "" }
-                            .pointerMoveFilter(
-                                onEnter = { hoveredControl = "settings"; true },
-                                onExit = { if (hoveredControl == "settings") hoveredControl = ""; true }
-                            )
                             .border(if (settingsHighlighted) BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))
                     ) {
                         Icon(Icons.Default.Settings, "Настройки", tint = Color.White)
@@ -173,18 +172,16 @@ private fun AnPS3App() {
                         ) {
                             items(games) { game ->
                                 val index = games.indexOf(game)
-                                val isHighlighted = selected == index || hoveredGame == index || focusedGame == index
+                                val gameInteraction = remember { MutableInteractionSource() }
+                                val gameHovered by gameInteraction.collectIsHoveredAsState()
+                                var gameFocused by remember { mutableStateOf(false) }
+                                val isHighlighted = selected == index || gameHovered || gameFocused
                                 val scale by animateFloatAsState(if (isHighlighted) 1.08f else 1f, label = "tileScale")
                                 Column(
                                     Modifier
                                         .scale(scale)
-                                        .onFocusChanged {
-                                            if (it.isFocused) focusedGame = index else if (focusedGame == index) focusedGame = -1
-                                        }
-                                        .pointerMoveFilter(
-                                            onEnter = { hoveredGame = index; true },
-                                            onExit = { if (hoveredGame == index) hoveredGame = -1; true }
-                                        )
+                                        .hoverable(gameInteraction)
+                                        .onFocusChanged { gameFocused = it.isFocused }
                                         .focusable()
                                         .clickable {
                                             selected = index
@@ -229,18 +226,18 @@ private fun AnPS3App() {
                 }
 
                 AnimatedVisibility(visible = revealAddButton, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 })) {
-                val addHighlighted = hoveredControl == "add" || focusedControl == "add"
+                val addInteraction = remember { MutableInteractionSource() }
+                val addHovered by addInteraction.collectIsHoveredAsState()
+                val addHighlighted = addHovered || focusedControl == "add"
                 Button(
                     onClick = { picker.launch(arrayOf("*/*")) },
+                    interactionSource = addInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 18.dp)
                         .height(58.dp)
-                        .onFocusChanged { if (it.isFocused) focusedControl = "add" else if (focusedControl == "add") focusedControl = "" }
-                        .pointerMoveFilter(
-                            onEnter = { hoveredControl = "add"; true },
-                            onExit = { if (hoveredControl == "add") hoveredControl = ""; true }
-                        ),
+                        .hoverable(addInteraction)
+                        .onFocusChanged { if (it.isFocused) focusedControl = "add" else if (focusedControl == "add") focusedControl = "" },
                     shape = RoundedCornerShape(17.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF2365A4),
