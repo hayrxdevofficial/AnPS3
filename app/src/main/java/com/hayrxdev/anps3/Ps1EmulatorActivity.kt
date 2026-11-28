@@ -115,7 +115,8 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
         }
 
         val cuePath = prepared.getOrElse {
-            status = "Ошибка подготовки диска: \${it.message ?: "неизвестная ошибка"}"
+            val errorMessage = it.message ?: "неизвестная ошибка"
+            status = "Ошибка подготовки диска: $errorMessage"
             return@LaunchedEffect
         }
 
