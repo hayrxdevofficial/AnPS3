@@ -18,6 +18,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,6 +94,9 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
     var audioEnabled by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
+    var scEnabled by remember { mutableStateOf(false) }
+    val scServer = remember { ServerController { id, down -> PsxNative.nativeSetButton(id, down) } }
+    DisposableEffect(scServer) { onDispose { scServer.stop() } }
 
     LaunchedEffect(binUri, cueUri) {
         if (binUri == null || cueUri == null) {
@@ -219,6 +224,13 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                 Button(onClick = { audioEnabled = !audioEnabled; if (!audioEnabled) status = "Звук выключен" }) { Text(if (audioEnabled) "Звук ВКЛ" else "Звук ВЫКЛ") }
                 Spacer(Modifier.width(6.dp))
                 Button(onClick = { showHelp = !showHelp }) { Text("Инструкция") }
+            }
+            Row(Modifier.fillMaxWidth().background(Color(0xFF101D2D)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("SC • телефон как контроллер", color = Color.White, modifier = Modifier.weight(1f))
+                Button(onClick = { scEnabled = !scEnabled; if (scEnabled) scServer.start() else scServer.stop() }) { Text(if (scEnabled) "Отключить SC" else "Включить SC") }
+            }
+            if (scEnabled) {
+                Text("Подключи оба устройства к одной Wi-Fi сети и открой на телефоне:\\n${scServer.address}", color = Color(0xFFB8D5F2), modifier = Modifier.fillMaxWidth().background(Color(0xFF18283B)).padding(10.dp))
             }
             if (showHelp) {
                 Text("Клавиатура: WASD — движение; стрелки — крестовина; E — квадрат; R — круг; T — треугольник; Y — крест; H / Enter — Start.\nGunCon: наведение мышью (Samsung DeX) или пальцем по игровому экрану; касание/ЛКМ — выстрел. Если игра не реагирует, профиль управления может не поддерживать GunCon в текущей конфигурации ядра.", color = Color(0xFFE2EAF4), modifier = Modifier.fillMaxWidth().background(Color(0xFF18283B)).padding(10.dp))
