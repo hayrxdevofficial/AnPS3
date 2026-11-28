@@ -556,7 +556,7 @@ private fun AnPSApp() {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(pendingGenericName, color = Color(0xFFBBD7F5))
                             Text(when (selectedPlatform) {
-                                "PS2" -> "Образы: ISO, CHD, CSO, ISZ и ELF. Многодорожечные CUE/BIN добавим отдельно. Игровой модуль Play! подключается к экрану запуска."
+                                "PS2" -> "Образы: ISO, CHD, CSO, ISZ и ELF. Многодорожечные CUE/BIN добавим отдельно. Play! использует встроенный HLE BIOS — отдельный BIOS-файл не нужен."
                                 "PS3" -> "ISO/PKG добавятся в библиотеку. Текущий код PS3 экспериментальный и не запускает коммерческие игры."
                                 else -> "PKG/ISO добавятся в библиотеку. Совместимый PS4 ARM64-движок ещё не интегрирован."
                             }, color = Color(0xFF9CB8D6), fontSize = 12.sp)
