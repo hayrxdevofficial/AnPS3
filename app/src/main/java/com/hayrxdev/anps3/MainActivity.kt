@@ -116,6 +116,26 @@ private fun AnPSApp() {
         }
     }
 
+    val ps1FolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            zipImportStatus = "Импорт папки PS1…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { Ps1FolderImporter.importFolder(context, uri) } }
+                result.onSuccess { imported ->
+                    val entry = GameEntry(imported.name, imported.binUri, "PS1", imported.cueUri)
+                    val existing = games.indexOfFirst { it.name == entry.name && it.extension == "PS1" }
+                    if (existing >= 0) games[existing] = entry else games.add(entry)
+                    selected = games.indexOf(entry)
+                    zipImportStatus = "Добавлено: ${entry.name} • все дорожки CUE проверены"
+                }.onFailure {
+                    zipImportStatus = "Ошибка импорта: ${it.message ?: "не удалось прочитать папку"}"
+                    installerError = zipImportStatus
+                }
+            }
+        }
+    }
+
     val cuePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
@@ -256,7 +276,7 @@ private fun AnPSApp() {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("ТВОЯ ИГРОВАЯ БИБЛИОТЕКА", color = Color(0xFFBBD7F5), fontSize = 13.sp, letterSpacing = 2.sp)
                             Spacer(Modifier.height(10.dp))
-                            Text(if (selectedPlatform == "PS1") "Добавь игру PS1, чтобы она появилась здесь" else "Модуль $selectedPlatform ещё не подключён", color = Color(0xFF8FA8C5), fontSize = 15.sp)
+                            Text(when (selectedPlatform) { "PS1" -> "Добавь папку с CUE и всеми BIN-дорожками"; "PS2" -> "Добавь ISO, CHD, CSO, ISZ или ELF"; else -> "Модуль $selectedPlatform пока экспериментальный" }, color = Color(0xFF8FA8C5), fontSize = 15.sp)
                         }
                     } else {
                         LazyVerticalGrid(
@@ -345,7 +365,7 @@ private fun AnPSApp() {
                 val addHovered by addInteraction.collectIsHoveredAsState()
                 val addHighlighted = addHovered || focusedControl == "add"
                 Button(
-                    onClick = { if (selectedPlatform == "PS1") picker.launch(arrayOf("*/*")) else genericGamePicker.launch(arrayOf("*/*")) },
+                    onClick = { if (selectedPlatform == "PS1") ps1FolderPicker.launch(null) else genericGamePicker.launch(arrayOf("*/*")) },
                     interactionSource = addInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -419,7 +439,7 @@ private fun AnPSApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Импортировать скачанный ZIP") }
                             if (zipImportStatus.isNotBlank()) Text(zipImportStatus, color = Color(0xFFBBD7F5), fontSize = 12.sp)
-                            Text("Выбирай каталог PS1 или PS2: AnPS откроет его в браузере. Перед загрузкой проверь, что страница проекта и файл доступны. ZIP можно скачать вручную и импортировать сюда. Запуск PS2-игр пока не поддерживается.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                            Text("PS1: можно импортировать ZIP или выбрать папку с CUE и всеми BIN-дорожками. PS2: модуль Play! уже подключён; импортируй поддерживаемый образ через библиотеку PS2. Каталоги homebrew открываются в браузере.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
                         }
                     },
                     confirmButton = { TextButton(onClick = { showStore = false; storeSearch = "" }) { Text("Закрыть") } }
