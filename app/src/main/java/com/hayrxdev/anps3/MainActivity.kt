@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import coil.compose.AsyncImage
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -50,7 +51,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.documentfile.provider.DocumentFile
 
-private data class GameEntry(val name: String, val uri: Uri, val extension: String, val cueUri: Uri? = null)
+private data class GameEntry(val name: String, val uri: Uri, val extension: String, val cueUri: Uri? = null, val coverUri: Uri? = null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +68,9 @@ private fun AnPSApp() {
     var selected by remember { mutableIntStateOf(-1) }
     var showSettings by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
+    var showStore by remember { mutableStateOf(false) }
+    var storeSearch by remember { mutableStateOf("") }
+    var pendingCoverUri by remember { mutableStateOf<Uri?>(null) }
     var showPlatformPicker by remember { mutableStateOf(false) }
     var selectedPlatform by remember { mutableStateOf(prefs.getString("platform", "PS1") ?: "PS1") }
     var controlMode by remember { mutableStateOf(prefs.getString("controls", "Авто") ?: "Авто") }
@@ -118,6 +122,13 @@ private fun AnPSApp() {
         }
     }
 
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            pendingCoverUri = uri
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
@@ -140,7 +151,7 @@ private fun AnPSApp() {
     )) {
         Box(Modifier.fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (showSettings || showAccount || controlMode == "Контроллер") {
+                if (showSettings || showAccount || showStore || controlMode == "Контроллер") {
                     false
                 } else {
                     val native = event.nativeKeyEvent
@@ -170,6 +181,7 @@ private fun AnPSApp() {
                         Text("PlayStation Library", fontSize = 11.sp, color = Color(0xFF9CB8D6))
                     }
                     OutlinedButton(onClick = { showPlatformPicker = true }) { Text("PS: $selectedPlatform ▾") }
+                    OutlinedButton(onClick = { showStore = true }) { Text("Магазин") }
                     val accountInteraction = remember { MutableInteractionSource() }
                     val accountHovered by accountInteraction.collectIsHoveredAsState()
                     val accountHighlighted = accountHovered || focusedControl == "account"
@@ -252,11 +264,14 @@ private fun AnPSApp() {
                                         shadowElevation = if (isHighlighted) 24.dp else 3.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Icon(if (game.extension in listOf("ISO", "PKG")) Icons.Default.Gamepad else Icons.Default.Add,
-                                                    null, tint = Color(0xFFB9DCFF), modifier = Modifier.size(42.dp))
-                                                Spacer(Modifier.height(8.dp))
-                                                Text(game.extension, color = Color(0xFF8FBCEB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            if (game.coverUri != null) {
+                                                AsyncImage(model = game.coverUri, contentDescription = "Обложка ${game.name}", modifier = Modifier.fillMaxSize())
+                                            } else {
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Icon(Icons.Default.Gamepad, null, tint = Color(0xFFB9DCFF), modifier = Modifier.size(42.dp))
+                                                    Spacer(Modifier.height(8.dp))
+                                                    Text(game.extension, color = Color(0xFF8FBCEB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                }
                                             }
                                         }
                                     }
@@ -322,6 +337,37 @@ private fun AnPSApp() {
                 }
             }
 
+            if (showStore) {
+                AlertDialog(
+                    onDismissRequest = { showStore = false },
+                    title = { Text("Магазин игр AnPS") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(value = storeSearch, onValueChange = { storeSearch = it }, label = { Text("Поиск по каталогу") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Text("Каталог homebrew и бесплатных проектов. Коммерческие игры и BIOS здесь не распространяются.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                            val catalog = listOf(
+                                Triple("PS1 Homebrew", "PS1", "Самодельные игры и демо для первой PlayStation"),
+                                Triple("PS1 Demos", "PS1", "Бесплатные демонстрационные проекты"),
+                                Triple("PS2 Homebrew", "PS2", "Домашние проекты; запуск появится после подключения PS2-ядра"),
+                                Triple("PS2 Demos", "PS2", "Демо и открытые проекты для PS2")
+                            ).filter { it.first.contains(storeSearch, true) || it.second.contains(storeSearch, true) || it.third.contains(storeSearch, true) }
+                            if (catalog.isEmpty()) Text("Ничего не найдено.")
+                            catalog.forEach { item ->
+                                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF1A3454), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(item.first, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(item.third, color = Color(0xFFBBD7F5), fontSize = 12.sp)
+                                        Text("${item.second} • Бесплатные homebrew-проекты", color = Color(0xFF8FBCEB), fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            Text("Чтобы добавить скачанный легальный файл, закрой магазин и нажми Add App.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showStore = false; storeSearch = "" }) { Text("Закрыть") } }
+                )
+            }
+
             if (showPlatformPicker) {
                 AlertDialog(
                     onDismissRequest = { showPlatformPicker = false },
@@ -383,7 +429,7 @@ private fun AnPSApp() {
 
             if (pendingBinUri != null) {
                 AlertDialog(
-                    onDismissRequest = { pendingBinUri = null; pendingCueUri = null; installerError = "" },
+                    onDismissRequest = { pendingBinUri = null; pendingCueUri = null; pendingCoverUri = null; installerError = "" },
                     title = { Text("AnPS Game Installer") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -395,6 +441,11 @@ private fun AnPSApp() {
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text("BIN: $pendingBinName", color = Color(0xFFBBD7F5))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { coverPicker.launch(arrayOf("image/*")) }) { Text("Выбрать обложку") }
+                                Spacer(Modifier.width(8.dp))
+                                Text(pendingCoverUri?.let { "Обложка выбрана" } ?: "Без обложки", color = Color(0xFF9CB8D6), maxLines = 1)
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Button(onClick = { cuePicker.launch(arrayOf("*/*")) }) { Text("Cue: Select") }
                                 Spacer(Modifier.width(10.dp))
@@ -420,13 +471,14 @@ private fun AnPSApp() {
                                 val binUri = pendingBinUri
                                 val cueUri = pendingCueUri
                                 if (binUri != null && cueUri != null) {
-                                    val entry = GameEntry(pendingGameName.trim(), binUri, "PS1", cueUri)
+                                    val entry = GameEntry(pendingGameName.trim(), binUri, "PS1", cueUri, pendingCoverUri)
                                     val existing = games.indexOfFirst { it.uri == binUri }
                                     if (existing >= 0) games[existing] = entry else games.add(entry)
                                     selected = games.indexOfFirst { it.uri == binUri }
                                     if (soundEnabled) playSound(context, R.raw.snd_trophy)
                                     pendingBinUri = null
                                     pendingCueUri = null
+                                    pendingCoverUri = null
                                     installerError = ""
                                 }
                             }
