@@ -119,7 +119,7 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                         val fileType = groups[3].uppercase()
                         require(fileType == "BINARY") { "Неподдерживаемый тип дорожки: $fileType" }
                         val referenced = File(cueFile.parentFile, relativeName).canonicalFile
-                        require(referenced.toPath().startsWith(cueFile.parentFile.canonicalFile.toPath()) && referenced.isFile) {
+                        require(referenced.canonicalPath.startsWith(cueFile.parentFile.canonicalPath + File.separator) && referenced.isFile) {
                             "Не найден BIN-файл дорожки: $relativeName"
                         }
                     }
