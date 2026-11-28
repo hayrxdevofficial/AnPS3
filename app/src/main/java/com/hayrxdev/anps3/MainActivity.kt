@@ -366,23 +366,40 @@ private fun AnPSApp() {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(value = storeSearch, onValueChange = { storeSearch = it }, label = { Text("Поиск по каталогу") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                             Text("Каталог homebrew и бесплатных проектов. Коммерческие игры и BIOS здесь не распространяются.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                            val homebrewPage = "https://projekty.psemu.pl/homebrew/"
                             val catalog = listOf(
-                                Triple("PS1 Homebrew", "PS1", "Самодельные игры и демо для первой PlayStation"),
-                                Triple("PS1 Demos", "PS1", "Бесплатные демонстрационные проекты"),
-                                Triple("PS2 Homebrew", "PS2", "Домашние проекты; запуск появится после подключения PS2-ядра"),
-                                Triple("PS2 Demos", "PS2", "Демо и открытые проекты для PS2")
+                                Triple("Magic Castle", "PS1", "Независимая RPG для первой PlayStation"),
+                                Triple("Wartris", "PS1", "Homebrew-головоломка для PS1"),
+                                Triple("DOOM 2D", "PS1", "Бесплатный 2D-проект для PS1"),
+                                Triple("Beats of Rage", "PS2", "Homebrew beat ’em up для PS2"),
+                                Triple("Hermes", "PS2", "Платформенная homebrew-игра"),
+                                Triple("GeoTron", "PS2", "Аркадная игра в духе Geometry Wars")
                             ).filter { it.first.contains(storeSearch, true) || it.second.contains(storeSearch, true) || it.third.contains(storeSearch, true) }
                             if (catalog.isEmpty()) Text("Ничего не найдено.")
                             catalog.forEach { item ->
-                                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF1A3454), modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(item.first, color = Color.White, fontWeight = FontWeight.Bold)
-                                        Text(item.third, color = Color(0xFFBBD7F5), fontSize = 12.sp)
-                                        Text("${item.second} • Бесплатные homebrew-проекты", color = Color(0xFF8FBCEB), fontSize = 11.sp)
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF1A3454),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(homebrewPage))) }
+                                    }
+                                ) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(item.first, color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(item.third, color = Color(0xFFBBD7F5), fontSize = 12.sp)
+                                            Text(item.second + " • открыть сайт в браузере", color = Color(0xFF8FBCEB), fontSize = 11.sp)
+                                        }
+                                        Text("↗", color = Color(0xFF8FBCEB), fontSize = 20.sp)
                                     }
                                 }
                             }
-                            Text("Чтобы добавить скачанный легальный файл, закрой магазин и нажми Add App.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                            OutlinedButton(
+                                onClick = { showStore = false; zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Импортировать скачанный ZIP") }
+                            if (zipImportStatus.isNotBlank()) Text(zipImportStatus, color = Color(0xFFBBD7F5), fontSize = 12.sp)
+                            Text("Нажми на игру, чтобы открыть каталог в браузере. ZIP можно скачать вручную и импортировать сюда. PS2-эмуляция в AnPS пока не подключена.", color = Color(0xFF9CB8D6), fontSize = 12.sp)
                         }
                     },
                     confirmButton = { TextButton(onClick = { showStore = false; storeSearch = "" }) { Text("Закрыть") } }
