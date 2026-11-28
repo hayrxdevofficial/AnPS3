@@ -54,10 +54,10 @@ object Ps1FolderImporter {
         val cue = root.walkTopDown().firstOrNull { it.isFile && it.extension.equals("cue", true) }
             ?: error("В выбранной папке не найден CUE-файл")
         val cueText = cue.readText()
-        val fileRegex = Regex("""(?im)^\\s*FILE\\s+(?:"([^"]+)"|(\\S+))\\s+(\\S+)\\s*$""")
+        val fileRegex = Regex("""(?im)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+(\S+)\s*$""")
         val fileMatches = fileRegex.findAll(cueText).toList()
         require(fileMatches.isNotEmpty()) { "В CUE не найдены команды FILE" }
-        require(Regex("""(?im)^\\s*TRACK\\s+\\d+\\s+""").containsMatchIn(cueText)) {
+        require(Regex("""(?im)^\s*TRACK\s+\d+\s+""").containsMatchIn(cueText)) {
             "В CUE не найдены дорожки TRACK"
         }
 
