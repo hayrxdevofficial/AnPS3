@@ -106,19 +106,19 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
 
         val prepared = withContext(Dispatchers.IO) {
             runCatching {
-                val binName = DocumentFile.fromSingleUri(context, binUri)?.name
+                val binName = if (binUri.scheme == "file") File(binUri.path!!).name else DocumentFile.fromSingleUri(context, binUri)?.name
                     ?: error("Не удалось определить имя BIN")
-                val cueName = DocumentFile.fromSingleUri(context, cueUri)?.name ?: "game.cue"
+                val cueName = if (cueUri.scheme == "file") File(cueUri.path!!).name else DocumentFile.fromSingleUri(context, cueUri)?.name ?: "game.cue"
                 val safeBinName = File(binName).name
                 val safeCueName = File(cueName).name
                 val gameDir = File(context.filesDir, "ps1/${safeBinName.hashCode().toUInt().toString(16)}")
                 gameDir.mkdirs()
                 val binFile = File(gameDir, safeBinName)
-                context.contentResolver.openInputStream(binUri)?.use { input ->
-                    binFile.outputStream().use { output -> input.copyTo(output) }
-                } ?: error("Не удалось прочитать BIN")
-                val cueText = context.contentResolver.openInputStream(cueUri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Не удалось прочитать CUE")
+                val binInput = if (binUri.scheme == "file") File(binUri.path!!).inputStream() else context.contentResolver.openInputStream(binUri)
+                binInput?.use { input -> binFile.outputStream().use { output -> input.copyTo(output) } }
+                    ?: error("Не удалось прочитать BIN")
+                val cueInput = if (cueUri.scheme == "file") File(cueUri.path!!).inputStream() else context.contentResolver.openInputStream(cueUri)
+                val cueText = cueInput?.bufferedReader()?.use { it.readText() } ?: error("Не удалось прочитать CUE")
                 val fileLine = Regex("(?im)^\\s*FILE\\s+(?:\"[^\"]+\"|\\S+)\\s+BINARY\\s*$")
                 val matches = fileLine.findAll(cueText).toList()
                 if (matches.size != 1) error("Пока поддерживается CUE с одной дорожкой BIN.")
