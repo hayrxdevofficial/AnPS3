@@ -289,8 +289,14 @@ private fun AnPSApp() {
                                                         putExtra("cueUri", game.cueUri.toString())
                                                     }
                                                 )
+                                            } else if (game.extension == "PS2") {
+                                                context.startActivity(
+                                                    Intent(context, Ps2EmulatorActivity::class.java).apply {
+                                                        putExtra("gameUri", game.uri.toString())
+                                                    }
+                                                )
                                             } else {
-                                                android.widget.Toast.makeText(context, "${game.extension}: эмуляторный модуль ещё не подключён. Игра сохранена в библиотеке.", android.widget.Toast.LENGTH_LONG).show()
+                                                android.widget.Toast.makeText(context, "${game.extension}: игровой движок ещё не подключён. Игра сохранена в библиотеке.", android.widget.Toast.LENGTH_LONG).show()
                                             }
                                         },
                                     horizontalAlignment = Alignment.CenterHorizontally
