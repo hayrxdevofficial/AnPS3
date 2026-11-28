@@ -87,6 +87,8 @@ private fun AnPSApp() {
     var focusedControl by remember { mutableStateOf("") }
     var pressedButtons by remember { mutableStateOf(setOf<VirtualButton>()) }
     var pendingBinUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingGenericUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingGenericName by remember { mutableStateOf("") }
     var pendingBinName by remember { mutableStateOf("") }
     var pendingGameName by remember { mutableStateOf("") }
     var pendingCueUri by remember { mutableStateOf<Uri?>(null) }
@@ -163,6 +165,22 @@ private fun AnPSApp() {
                 pendingCueUri = null
                 installerError = ""
             }
+        }
+    }
+
+    val genericGamePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            val fileName = DocumentFile.fromSingleUri(context, uri)?.name ?: "game"
+            val ext = fileName.substringAfterLast(".", "").lowercase()
+            val allowed = when (selectedPlatform) {
+                "PS2" -> setOf("iso", "chd", "cso", "cue", "elf", "isz")
+                "PS3" -> setOf("iso", "pkg")
+                "PS4" -> setOf("pkg", "iso")
+                else -> emptySet()
+            }
+            if (ext !in allowed) installerError = "Для $selectedPlatform неподдерживаемый тип файла: .$ext"
+            else { pendingGenericUri = uri; pendingGenericName = fileName; installerError = "" }
         }
     }
 
@@ -271,6 +289,8 @@ private fun AnPSApp() {
                                                         putExtra("cueUri", game.cueUri.toString())
                                                     }
                                                 )
+                                            } else {
+                                                android.widget.Toast.makeText(context, "${game.extension}: эмуляторный модуль ещё не подключён. Игра сохранена в библиотеке.", android.widget.Toast.LENGTH_LONG).show()
                                             }
                                         },
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -319,7 +339,7 @@ private fun AnPSApp() {
                 val addHovered by addInteraction.collectIsHoveredAsState()
                 val addHighlighted = addHovered || focusedControl == "add"
                 Button(
-                    onClick = { picker.launch(arrayOf("*/*")) },
+                    onClick = { if (selectedPlatform == "PS1") picker.launch(arrayOf("*/*")) else genericGamePicker.launch(arrayOf("*/*")) },
                     interactionSource = addInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -406,7 +426,7 @@ private fun AnPSApp() {
                     title = { Text("Выбрать PlayStation") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("PS1", "PS2", "PS3").forEach { platform ->
+                            listOf("PS1", "PS2", "PS3", "PS4").forEach { platform ->
                                 OutlinedButton(
                                     onClick = {
                                         selectedPlatform = platform
@@ -519,6 +539,37 @@ private fun AnPSApp() {
                     dismissButton = {
                         TextButton(onClick = { pendingBinUri = null; pendingCueUri = null; installerError = "" }) { Text("Cancel") }
                     }
+                )
+            }
+
+            if (pendingGenericUri != null) {
+                AlertDialog(
+                    onDismissRequest = { pendingGenericUri = null; pendingGenericName = "" },
+                    title = { Text("Добавить игру $selectedPlatform") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(pendingGenericName, color = Color(0xFFBBD7F5))
+                            Text(when (selectedPlatform) {
+                                "PS2" -> "Образы: ISO, CHD, CSO, CUE, ELF, ISZ. Игровой движок PS2 ещё подключается — импорт пока не означает запуск."
+                                "PS3" -> "ISO/PKG добавятся в библиотеку. Текущий код PS3 экспериментальный и не запускает коммерческие игры."
+                                else -> "PKG/ISO добавятся в библиотеку. Совместимый PS4 ARM64-движок ещё не интегрирован."
+                            }, color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val uri = pendingGenericUri
+                            if (uri != null) {
+                                val entry = GameEntry(pendingGenericName.substringBeforeLast("."), uri, selectedPlatform)
+                                val existing = games.indexOfFirst { it.uri == uri && it.extension == selectedPlatform }
+                                if (existing >= 0) games[existing] = entry else games.add(entry)
+                                selected = games.indexOf(entry)
+                                if (soundEnabled) playSound(context, R.raw.snd_trophy)
+                            }
+                            pendingGenericUri = null; pendingGenericName = ""
+                        }) { Text("Добавить") }
+                    },
+                    dismissButton = { TextButton(onClick = { pendingGenericUri = null; pendingGenericName = "" }) { Text("Отмена") } }
                 )
             }
 
