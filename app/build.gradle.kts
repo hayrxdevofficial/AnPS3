@@ -14,6 +14,8 @@ android {
         versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
+    sourceSets { getByName("main") { jniLibs.srcDir("src/main/jniLibs") } }
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions {
