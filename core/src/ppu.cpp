@@ -84,7 +84,7 @@ StepResult PpuInterpreter::step() noexcept {
         state_.gpr[rt] = base + static_cast<std::int64_t>(sign_extend_16(immediate));
         return StepResult::Executed;
     case 15: // addis
-        state_.gpr[rt] = base + (static_cast<std::int64_t>(sign_extend_16(immediate)) << 16);
+        state_.gpr[rt] = base + (static_cast<std::int64_t>(sign_extend_16(immediate)) * 65536ll);
         return StepResult::Executed;
     case 18: { // b
         const std::int64_t displacement = sign_extend_26(instruction);
