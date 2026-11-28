@@ -49,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.documentfile.provider.DocumentFile
 
 private data class GameEntry(val name: String, val uri: Uri, val extension: String, val cueUri: Uri? = null, val coverUri: Uri? = null)
@@ -65,6 +68,8 @@ private fun AnPSApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("anps3", 0) }
     val games = remember { mutableStateListOf<GameEntry>() }
+    val scope = rememberCoroutineScope()
+    var zipImportStatus by remember { mutableStateOf("") }
     var selected by remember { mutableIntStateOf(-1) }
     var showSettings by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
