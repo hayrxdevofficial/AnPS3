@@ -47,6 +47,13 @@ jobs:
           ctest --test-dir core/build --output-on-failure
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Verify PS1 core in APK
+        run: |
+          CORE="app/src/main/jniLibs/arm64-v8a/libpcsx_rearmed_libretro.so"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$CORE"
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libpcsx_rearmed_libretro.so"
+          echo "PS1 core is packaged in APK."
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
