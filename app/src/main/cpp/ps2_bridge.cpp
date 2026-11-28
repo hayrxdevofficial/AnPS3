@@ -294,6 +294,10 @@ Java_com_hayrxdev_anps3_Ps2Native_nativeGetLastError(JNIEnv* env, jobject) {
     return env->NewStringUTF(g_last_error.c_str());
 }
 extern "C" JNIEXPORT void JNICALL
+Java_com_hayrxdev_anps3_Ps2Native_nativeContextReset(JNIEnv*, jobject) {
+    if (g_loaded && g_hw_render.context_reset) g_hw_render.context_reset();
+}
+extern "C" JNIEXPORT void JNICALL
 Java_com_hayrxdev_anps3_Ps2Native_nativeUnload(JNIEnv*, jobject) {
     close_core();
 }
