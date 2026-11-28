@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerMoveFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +69,10 @@ private fun AnPS3App() {
     var revealHeader by remember { mutableStateOf(false) }
     var revealLibrary by remember { mutableStateOf(false) }
     var revealAddButton by remember { mutableStateOf(false) }
-    var activeControl by remember { mutableStateOf("add") }
+    var hoveredControl by remember { mutableStateOf("") }
+    var focusedControl by remember { mutableStateOf("") }
+    var hoveredGame by remember { mutableIntStateOf(-1) }
+    var focusedGame by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(Unit) {
         if (soundEnabled) {
@@ -121,10 +126,30 @@ private fun AnPS3App() {
                     Column(Modifier.weight(1f)) {
                         Text("AnPS3", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    IconButton(onClick = { activeControl = "account"; showAccount = true }, modifier = Modifier.border(if (activeControl == "account") BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))) {
+                    val accountHighlighted = hoveredControl == "account" || focusedControl == "account"
+                    IconButton(
+                        onClick = { showAccount = true },
+                        modifier = Modifier
+                            .onFocusChanged { if (it.isFocused) focusedControl = "account" else if (focusedControl == "account") focusedControl = "" }
+                            .pointerMoveFilter(
+                                onEnter = { hoveredControl = "account"; true },
+                                onExit = { if (hoveredControl == "account") hoveredControl = ""; true }
+                            )
+                            .border(if (accountHighlighted) BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))
+                    ) {
                         Icon(Icons.Default.Person, "Аккаунт", tint = Color.White)
                     }
-                    IconButton(onClick = { activeControl = "settings"; showSettings = true }, modifier = Modifier.border(if (activeControl == "settings") BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))) {
+                    val settingsHighlighted = hoveredControl == "settings" || focusedControl == "settings"
+                    IconButton(
+                        onClick = { showSettings = true },
+                        modifier = Modifier
+                            .onFocusChanged { if (it.isFocused) focusedControl = "settings" else if (focusedControl == "settings") focusedControl = "" }
+                            .pointerMoveFilter(
+                                onEnter = { hoveredControl = "settings"; true },
+                                onExit = { if (hoveredControl == "settings") hoveredControl = ""; true }
+                            )
+                            .border(if (settingsHighlighted) BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))
+                    ) {
                         Icon(Icons.Default.Settings, "Настройки", tint = Color.White)
                     }
                 }
@@ -148,20 +173,33 @@ private fun AnPS3App() {
                         ) {
                             items(games) { game ->
                                 val index = games.indexOf(game)
-                                val isSelected = selected == index
-                                val scale by animateFloatAsState(if (isSelected) 1.08f else 1f, label = "tileScale")
-                                Column(Modifier.scale(scale).clickable {
-                                    selected = index
-                                    if (soundEnabled) playSound(context, R.raw.snd_cursor)
-                                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                val isHighlighted = selected == index || hoveredGame == index || focusedGame == index
+                                val scale by animateFloatAsState(if (isHighlighted) 1.08f else 1f, label = "tileScale")
+                                Column(
+                                    Modifier
+                                        .scale(scale)
+                                        .onFocusChanged {
+                                            if (it.isFocused) focusedGame = index else if (focusedGame == index) focusedGame = -1
+                                        }
+                                        .pointerMoveFilter(
+                                            onEnter = { hoveredGame = index; true },
+                                            onExit = { if (hoveredGame == index) hoveredGame = -1; true }
+                                        )
+                                        .focusable()
+                                        .clickable {
+                                            selected = index
+                                            if (soundEnabled) playSound(context, R.raw.snd_cursor)
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
                                     Surface(
                                         modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                                         shape = RoundedCornerShape(18.dp),
                                         color = Color(0xFF1A3454),
-                                        border = if (isSelected)
+                                        border = if (isHighlighted)
                                             BorderStroke(3.dp, Brush.linearGradient(listOf(Color(0xFFB8E4FF), Color(0xFF42A5FF), Color(0xFF8BD5FF))))
                                         else BorderStroke(1.dp, Color(0x665F91C5)),
-                                        shadowElevation = if (isSelected) 24.dp else 3.dp
+                                        shadowElevation = if (isHighlighted) 24.dp else 3.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -173,7 +211,7 @@ private fun AnPS3App() {
                                         }
                                     }
                                     Spacer(Modifier.height(9.dp))
-                                    Text(game.name, color = if (isSelected) Color.White else Color(0xFFC4D4E8),
+                                    Text(game.name, color = if (isHighlighted) Color.White else Color(0xFFC4D4E8),
                                         fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -191,14 +229,24 @@ private fun AnPS3App() {
                 }
 
                 AnimatedVisibility(visible = revealAddButton, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 })) {
-                Button(onClick = { activeControl = "add"; picker.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp).height(58.dp),
+                val addHighlighted = hoveredControl == "add" || focusedControl == "add"
+                Button(
+                    onClick = { picker.launch(arrayOf("*/*")) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 18.dp)
+                        .height(58.dp)
+                        .onFocusChanged { if (it.isFocused) focusedControl = "add" else if (focusedControl == "add") focusedControl = "" }
+                        .pointerMoveFilter(
+                            onEnter = { hoveredControl = "add"; true },
+                            onExit = { if (hoveredControl == "add") hoveredControl = ""; true }
+                        ),
                     shape = RoundedCornerShape(17.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF2365A4),
                         contentColor = Color.White
                     ),
-                    border = BorderStroke(2.dp, if (activeControl == "add") Color(0xFF55B7FF) else Color(0x6655B7FF)),
+                    border = BorderStroke(2.dp, if (addHighlighted) Color(0xFF55B7FF) else Color(0x6655B7FF)),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 5.dp)
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(23.dp))
