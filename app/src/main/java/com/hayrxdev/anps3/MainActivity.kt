@@ -227,6 +227,14 @@ private fun AnPS3App() {
                                         .clickable {
                                             selected = index
                                             if (soundEnabled) playSound(context, R.raw.snd_cursor)
+                                            if (game.extension == "PS1" && game.cueUri != null) {
+                                                context.startActivity(
+                                                    Intent(context, Ps1EmulatorActivity::class.java).apply {
+                                                        putExtra("binUri", game.uri.toString())
+                                                        putExtra("cueUri", game.cueUri.toString())
+                                                    }
+                                                )
+                                            }
                                         },
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
