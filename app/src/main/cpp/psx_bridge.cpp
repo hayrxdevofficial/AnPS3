@@ -16,7 +16,7 @@
 namespace {
 void* g_core = nullptr;
 bool g_loaded = false;
-std::string g_system_dir, g_save_dir;
+std::string g_system_dir, g_save_dir, g_last_error;
 std::vector<uint32_t> g_pixels;
 unsigned g_width = 0, g_height = 0;
 enum retro_pixel_format g_pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
@@ -160,6 +160,7 @@ Java_com_hayrxdev_anps3_PsxNative_nativeLoad(JNIEnv* env, jobject, jstring core_
                                               jstring cue_path, jstring system_path,
                                               jstring save_path) {
     close_core();
+    g_last_error.clear();
     const char* core = env->GetStringUTFChars(core_path, nullptr);
     const char* cue = env->GetStringUTFChars(cue_path, nullptr);
     const char* system = env->GetStringUTFChars(system_path, nullptr);
@@ -168,7 +169,8 @@ Java_com_hayrxdev_anps3_PsxNative_nativeLoad(JNIEnv* env, jobject, jstring core_
     g_save_dir = save ? save : "";
     g_core = dlopen(core, RTLD_NOW | RTLD_LOCAL);
     if (!g_core) {
-        LOGE("dlopen failed: %s", dlerror());
+        g_last_error = std::string("dlopen: ") + (dlerror() ? dlerror() : "неизвестная ошибка");
+        LOGE("%s", g_last_error.c_str());
         env->ReleaseStringUTFChars(core_path, core);
         env->ReleaseStringUTFChars(cue_path, cue);
         env->ReleaseStringUTFChars(system_path, system);
@@ -188,6 +190,7 @@ Java_com_hayrxdev_anps3_PsxNative_nativeLoad(JNIEnv* env, jobject, jstring core_
         load_symbol(fn_unload_game, "retro_unload_game") &&
         load_symbol(fn_run, "retro_run");
     if (!ok) {
+        g_last_error = "В библиотеке PS1-ядра отсутствует обязательная функция libretro";
         close_core();
     } else {
         fn_set_environment(environment);
@@ -203,6 +206,7 @@ Java_com_hayrxdev_anps3_PsxNative_nativeLoad(JNIEnv* env, jobject, jstring core_
             g_loaded = true;
             LOGI("PCSX-ReARMed game loaded: %s", cue);
         } else {
+            g_last_error = "PCSX-ReARMed отклонил CUE/BIN. Проверь структуру CUE, доступ к BIN и системные файлы ядра.";
             LOGE("retro_load_game rejected cue: %s", cue);
             fn_deinit();
             dlclose(g_core);
@@ -243,3 +247,8 @@ Java_com_hayrxdev_anps3_PsxNative_nativeSetButton(JNIEnv*, jobject, jint id, jbo
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_hayrxdev_anps3_PsxNative_nativeUnload(JNIEnv*, jobject) { close_core(); }
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_hayrxdev_anps3_PsxNative_nativeGetLastError(JNIEnv* env, jobject) {
+    return env->NewStringUTF(g_last_error.c_str());
+}
