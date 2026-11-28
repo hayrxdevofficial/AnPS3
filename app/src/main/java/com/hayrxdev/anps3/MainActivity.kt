@@ -85,7 +85,6 @@ private fun AnPS3App() {
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("AnPS3", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("PLAY • DISCOVER • ENJOY", fontSize = 10.sp, letterSpacing = 2.sp, color = Color(0xFF9BB9D9))
                     }
                     IconButton(onClick = { showAccount = true }) {
                         Icon(Icons.Default.Person, "Аккаунт", tint = Color.White)
@@ -122,8 +121,10 @@ private fun AnPS3App() {
                                         modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                                         shape = RoundedCornerShape(18.dp),
                                         color = Color(0xFF1A3454),
-                                        border = if (isSelected) BorderStroke(2.dp, Color(0xFF78C4FF)) else BorderStroke(1.dp, Color(0x335F91C5)),
-                                        shadowElevation = if (isSelected) 16.dp else 3.dp
+                                        border = if (isSelected)
+                                            BorderStroke(3.dp, Brush.linearGradient(listOf(Color(0xFFB8E4FF), Color(0xFF42A5FF), Color(0xFF8BD5FF))))
+                                        else BorderStroke(1.dp, Color(0x665F91C5)),
+                                        shadowElevation = if (isSelected) 24.dp else 3.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -154,10 +155,16 @@ private fun AnPS3App() {
                 Button(onClick = { picker.launch(arrayOf("*/*")) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp).height(58.dp),
                     shape = RoundedCornerShape(17.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2365A4))) {
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2365A4),
+                        contentColor = Color.White
+                    ),
+                    border = null,
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 5.dp)
+                ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(23.dp))
                     Spacer(Modifier.width(9.dp))
-                    Text("Add App", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Add App", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
 
