@@ -21,7 +21,7 @@ jobs:
         with:
           packages: ''
       - name: Install Android NDK and CMake
-        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+        run: sdkmanager "ndk;27.2.12479018" "ndk;25.2.9519653" "cmake;3.22.1" "cmake;3.31.1"
       - name: Build PCSX-ReARMed PS1 core
         run: |
           git clone --depth 1 --recurse-submodules https://github.com/libretro/pcsx_rearmed.git /tmp/pcsx_rearmed
@@ -36,6 +36,29 @@ jobs:
           cp /tmp/pcsx_rearmed/pcsx_rearmed_libretro.so app/src/main/jniLibs/arm64-v8a/libpcsx_rearmed_libretro.so
           mkdir -p app/src/main/assets/licenses
           cp /tmp/pcsx_rearmed/COPYING app/src/main/assets/licenses/PCSX-ReARMed-COPYING
+      - name: Build Play! PS2 Libretro core for ARM64
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/jpd002/Play-.git /tmp/play
+          PLAY_NDK="$ANDROID_HOME/ndk/25.2.9519653"
+          PLAY_CMAKE="$ANDROID_HOME/cmake/3.31.1/bin/cmake"
+          "$PLAY_CMAKE" -S /tmp/play -B /tmp/play/build_android_ps2 -G Ninja \
+            -DBUILD_LIBRETRO_CORE=ON \
+            -DBUILD_PLAY=OFF \
+            -DBUILD_TESTS=OFF \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_NDK="$PLAY_NDK" \
+            -DCMAKE_TOOLCHAIN_FILE="$PLAY_NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_PLATFORM=android-24 \
+            -DANDROID_NATIVE_API_LEVEL=24 \
+            -DANDROID_STL=c++_static \
+            -DANDROID_TOOLCHAIN=clang \
+            -DCMAKE_BUILD_TYPE=Release
+          "$PLAY_CMAKE" --build /tmp/play/build_android_ps2 --target play_libretro --parallel 2
+          CORE="$(find /tmp/play/build_android_ps2 -type f -name 'play_libretro_android.so' | head -n 1)"
+          test -s "$CORE"
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/licenses
+          cp "$CORE" app/src/main/jniLibs/arm64-v8a/libplay_ps2_libretro.so
+          cp /tmp/play/License.txt app/src/main/assets/licenses/Play-PS2-License.txt
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -47,13 +70,16 @@ jobs:
           ctest --test-dir core/build --output-on-failure
       - name: Build debug APK
         run: gradle assembleDebug
-      - name: Verify PS1 core in APK
+      - name: Verify PS1 and PS2 cores in APK
         run: |
-          CORE="app/src/main/jniLibs/arm64-v8a/libpcsx_rearmed_libretro.so"
+          PS1_CORE="app/src/main/jniLibs/arm64-v8a/libpcsx_rearmed_libretro.so"
+          PS2_CORE="app/src/main/jniLibs/arm64-v8a/libplay_ps2_libretro.so"
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$CORE"
+          test -s "$PS1_CORE"
+          test -s "$PS2_CORE"
           unzip -l "$APK" | grep -F "lib/arm64-v8a/libpcsx_rearmed_libretro.so"
-          echo "PS1 core is packaged in APK."
+          unzip -l "$APK" | grep -F "lib/arm64-v8a/libplay_ps2_libretro.so"
+          echo "PS1 and PS2 cores are packaged in APK."
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
