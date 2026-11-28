@@ -20,6 +20,10 @@ public:
     explicit GuestMemory(std::size_t size);
 
     std::size_t size() const noexcept;
+    bool read8(std::uint64_t address, std::uint8_t& value) const noexcept;
+    bool write8(std::uint64_t address, std::uint8_t value) noexcept;
+    bool read16(std::uint64_t address, std::uint16_t& value) const noexcept;
+    bool write16(std::uint64_t address, std::uint16_t value) noexcept;
     bool read32(std::uint64_t address, std::uint32_t& value) const noexcept;
     bool write32(std::uint64_t address, std::uint32_t value) noexcept;
     bool load(std::uint64_t address, const std::uint8_t* data, std::size_t length) noexcept;
