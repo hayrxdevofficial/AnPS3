@@ -1,17 +1,15 @@
-# AnPS3
+# AnPS
 
-AnPS3 is an Android project for a PlayStation 3-inspired game library and, in later milestones, a homebrew-focused PS3 emulation core.
+Android PlayStation launcher project. The current integrated runtime is PS1 (PCSX-ReARMed) with a Kotlin/Compose frontend and local Wi-Fi Server Controller.
 
-## Interface milestone 0.1.0
+## Platform status
+- PS1: integrated; launches supported BIN/CUE images.
+- PS2: not integrated yet. Requires a compatible Android ARM64 emulator core and a legally obtained BIOS dump.
+- PS3: experimental project code only; not a playable retail-game emulator.
 
-- Console-inspired home screen
-- Add App file picker with persisted Android document permissions
-- Local game/app library tiles
-- Selection highlight and scale animation
-- Configurable interface tones
-- Keyboard/controller preference selector
-- Account screen placeholder (no fake PSN login)
+The PS selector is a frontend selector; choosing PS2/PS3 does not imply those runtimes are already available.
 
-**Important:** selecting an ISO, PKG or ELF currently adds it to the library only. This build does not execute PS3 games yet. The emulation core is a separate future milestone.
+## Legal use
+Import game images and firmware/BIOS files that you are authorized to use. The project does not provide copyrighted game downloads or console firmware.
 
-Minimum Android version: Android 10 (API 29).
+See THIRD_PARTY_NOTICES.md for third-party licenses.
