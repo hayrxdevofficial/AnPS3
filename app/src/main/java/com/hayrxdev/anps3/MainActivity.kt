@@ -4,6 +4,7 @@ import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -73,6 +74,7 @@ private fun AnPS3App() {
     var revealLibrary by remember { mutableStateOf(false) }
     var revealAddButton by remember { mutableStateOf(false) }
     var focusedControl by remember { mutableStateOf("") }
+    var pressedButtons by remember { mutableStateOf(setOf<VirtualButton>()) }
 
     LaunchedEffect(Unit) {
         if (soundEnabled) {
@@ -114,10 +116,28 @@ private fun AnPS3App() {
         primary = Color(0xFF69B7FF), secondary = Color(0xFF9BCEFF),
         background = Color(0xFF080F1C), surface = Color(0xFF111D30)
     )) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-            if (selected >= 0) Color(0xFF173D64) else Color(0xFF142B49),
-            Color(0xFF0B1424), Color(0xFF070C15)
-        )))) {
+        Box(Modifier.fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                if (showSettings || showAccount || controlMode == "Контроллер") {
+                    false
+                } else {
+                    val native = event.nativeKeyEvent
+                    val button = VirtualButton.fromKeyCode(native.keyCode)
+                    if (button == null) {
+                        false
+                    } else {
+                        when (native.action) {
+                            AndroidKeyEvent.ACTION_DOWN -> pressedButtons = pressedButtons + button
+                            AndroidKeyEvent.ACTION_UP -> pressedButtons = pressedButtons - button
+                        }
+                        true
+                    }
+                }
+            }
+            .background(Brush.verticalGradient(listOf(
+                if (selected >= 0) Color(0xFF173D64) else Color(0xFF142B49),
+                Color(0xFF0B1424), Color(0xFF070C15)
+            )))) {
             AnimatedVisibility(visible = !startupScreen, enter = fadeIn(tween(450)) + slideInVertically(initialOffsetY = { it / 18 }, animationSpec = tween(450))) {
             Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
                 AnimatedVisibility(visible = revealHeader, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { -it / 5 })) {
@@ -272,10 +292,18 @@ private fun AnPS3App() {
                                     RadioButton(selected = controlMode == option, onClick = {
                                         controlMode = option
                                         prefs.edit().putString("controls", option).apply()
+                                        pressedButtons = emptySet()
                                     })
                                     Text(option)
                                 }
                             }
+                            Text("Раскладка клавиатуры", fontWeight = FontWeight.Bold)
+                            Text("W / A / S / D — движение (левый стик)")
+                            Text("Стрелки — D-pad")
+                            Text("E — квадрат   R — круг")
+                            Text("T — треугольник   Y — крестик")
+                            Text("H — PS / Home")
+                            Text("Управление активно в режимах «Авто» и «Клавиатура».")
                             HorizontalDivider()
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Звуки интерфейса", Modifier.weight(1f))
