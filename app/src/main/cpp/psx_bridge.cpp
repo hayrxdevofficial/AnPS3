@@ -83,16 +83,30 @@ void video_refresh(const void* data, unsigned width, unsigned height, size_t pit
 
 void audio_sample(int16_t left, int16_t right) {
     std::lock_guard<std::mutex> lock(g_audio_mutex);
-    if (g_audio.size() + 2 <= 88200) { g_audio.push_back(left); g_audio.push_back(right); }
+    constexpr size_t limit = 16384; // about 186 ms at 44.1 kHz stereo
+    if (g_audio.size() + 2 > limit) {
+        const size_t drop = std::min(g_audio.size(), static_cast<size_t>(2048));
+        g_audio.erase(g_audio.begin(), g_audio.begin() + static_cast<ptrdiff_t>(drop - (drop % 2)));
+    }
+    g_audio.push_back(left);
+    g_audio.push_back(right);
 }
 size_t audio_sample_batch(const int16_t* data, size_t frames) {
     if (!data || !frames) return 0;
     std::lock_guard<std::mutex> lock(g_audio_mutex);
-    const size_t limit = 88200;
-    const size_t room = limit - std::min(g_audio.size(), limit);
-    const size_t count = std::min(frames * 2, room);
-    g_audio.insert(g_audio.end(), data, data + count);
-    return count / 2;
+    constexpr size_t limit = 16384;
+    const size_t incoming = frames * 2;
+    if (incoming >= limit) {
+        g_audio.assign(data + incoming - limit, data + incoming);
+        return frames;
+    }
+    if (g_audio.size() + incoming > limit) {
+        size_t drop = g_audio.size() + incoming - limit;
+        drop += drop % 2;
+        g_audio.erase(g_audio.begin(), g_audio.begin() + static_cast<ptrdiff_t>(std::min(drop, g_audio.size())));
+    }
+    g_audio.insert(g_audio.end(), data, data + incoming);
+    return frames;
 }
 void input_poll() {}
 
