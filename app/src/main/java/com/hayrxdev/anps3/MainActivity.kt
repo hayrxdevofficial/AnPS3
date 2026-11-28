@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.documentfile.provider.DocumentFile
 
-private data class GameEntry(val name: String, val uri: Uri, val extension: String)
+private data class GameEntry(val name: String, val uri: Uri, val extension: String, val cueUri: Uri? = null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,7 +74,7 @@ private fun AnPS3App() {
     var revealLibrary by remember { mutableStateOf(false) }
     var revealAddButton by remember { mutableStateOf(false) }
     var focusedControl by remember { mutableStateOf("") }
-    var pressedButtons by remember { mutableStateOf(setOf<VirtualButton>()) }
+    var pressedButtons by remember { mutableStateOf(setOf<VirtualButton>()) }\n    var pendingBinUri by remember { mutableStateOf<Uri?>(null) }\n    var pendingBinName by remember { mutableStateOf("") }\n    var pendingGameName by remember { mutableStateOf("") }\n    var pendingCueUri by remember { mutableStateOf<Uri?>(null) }\n    var installerError by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         if (soundEnabled) {
@@ -98,17 +98,32 @@ private fun AnPS3App() {
         }
     }
 
+    val cuePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            val cueName = DocumentFile.fromSingleUri(context, uri)?.name ?: "file"
+            if (!cueName.endsWith(".cue", ignoreCase = true)) {
+                installerError = "Нужен файл .cue"
+            } else {
+                pendingCueUri = uri
+                installerError = ""
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) { }
-            val file = DocumentFile.fromSingleUri(context, uri)
-            val name = file?.name ?: "New App"
-            val ext = name.substringAfterLast('.', "FILE").uppercase()
-            if (games.none { it.uri == uri }) games.add(GameEntry(name.substringBeforeLast('.', name), uri, ext))
-            selected = games.indexOfFirst { it.uri == uri }
-            if (soundEnabled) playSound(context, R.raw.snd_trophy)
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            val fileName = DocumentFile.fromSingleUri(context, uri)?.name ?: "game.bin"
+            if (!fileName.endsWith(".bin", ignoreCase = true)) {
+                installerError = "Сначала выбери BIN-файл игры (.bin)."
+            } else {
+                pendingBinUri = uri
+                pendingBinName = fileName
+                pendingGameName = fileName.substringBeforeLast('.', fileName)
+                pendingCueUri = null
+                installerError = ""
+            }
         }
     }
 
@@ -324,6 +339,63 @@ private fun AnPS3App() {
                         }
                     },
                     confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Готово") } })
+            }
+
+            if (pendingBinUri != null) {
+                AlertDialog(
+                    onDismissRequest = { pendingBinUri = null; pendingCueUri = null; installerError = "" },
+                    title = { Text("AnPS3 Game Installer") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = pendingGameName,
+                                onValueChange = { pendingGameName = it },
+                                label = { Text("Game Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("BIN: $pendingBinName", color = Color(0xFFBBD7F5))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Button(onClick = { cuePicker.launch(arrayOf("*/*")) }) { Text("Cue: Select") }
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    pendingCueUri?.let { DocumentFile.fromSingleUri(context, it)?.name ?: "Selected" } ?: "Не выбран",
+                                    color = if (pendingCueUri == null) Color(0xFF9CB8D6) else Color(0xFF8FE0B0),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (installerError.isNotBlank()) {
+                                Text(installerError, color = MaterialTheme.colorScheme.error)
+                            }
+                            Text("Выбери CUE-файл, который описывает этот BIN. Сейчас установщик добавит игру в библиотеку; запуск PS1 ещё не реализован.",
+                                color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = pendingGameName.isNotBlank() && pendingCueUri != null,
+                            onClick = {
+                                val binUri = pendingBinUri
+                                val cueUri = pendingCueUri
+                                if (binUri != null && cueUri != null) {
+                                    val entry = GameEntry(pendingGameName.trim(), binUri, "PS1", cueUri)
+                                    val existing = games.indexOfFirst { it.uri == binUri }
+                                    if (existing >= 0) games[existing] = entry else games.add(entry)
+                                    selected = games.indexOfFirst { it.uri == binUri }
+                                    if (soundEnabled) playSound(context, R.raw.snd_trophy)
+                                    pendingBinUri = null
+                                    pendingCueUri = null
+                                    installerError = ""
+                                }
+                            }
+                        ) { Text("Install") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingBinUri = null; pendingCueUri = null; installerError = "" }) { Text("Cancel") }
+                    }
+                )
             }
 
             if (showAccount) {
