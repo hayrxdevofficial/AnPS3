@@ -1,0 +1,209 @@
+package com.hayrxdev.anps3
+
+import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.documentfile.provider.DocumentFile
+
+private data class GameEntry(val name: String, val uri: Uri, val extension: String)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { AnPS3App() }
+    }
+}
+
+@Composable
+private fun AnPS3App() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("anps3", 0) }
+    val games = remember { mutableStateListOf<GameEntry>() }
+    var selected by remember { mutableIntStateOf(-1) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
+    var controlMode by remember { mutableStateOf(prefs.getString("controls", "Авто") ?: "Авто") }
+    var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+            val file = DocumentFile.fromSingleUri(context, uri)
+            val name = file?.name ?: "New App"
+            val ext = name.substringAfterLast('.', "FILE").uppercase()
+            if (games.none { it.uri == uri }) games.add(GameEntry(name.substringBeforeLast('.', name), uri, ext))
+            selected = games.indexOfFirst { it.uri == uri }
+            if (soundEnabled) playTone(ToneGenerator.TONE_PROP_ACK)
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Color(0xFF69B7FF), secondary = Color(0xFF9BCEFF),
+        background = Color(0xFF080F1C), surface = Color(0xFF111D30)
+    )) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+            if (selected >= 0) Color(0xFF173D64) else Color(0xFF142B49),
+            Color(0xFF0B1424), Color(0xFF070C15)
+        )))) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AnPS3", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("PLAY • DISCOVER • ENJOY", fontSize = 10.sp, letterSpacing = 2.sp, color = Color(0xFF9BB9D9))
+                    }
+                    IconButton(onClick = { showAccount = true }) {
+                        Icon(Icons.Default.Person, "Аккаунт", tint = Color.White)
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Default.Settings, "Настройки", tint = Color.White)
+                    }
+                }
+
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    if (games.isEmpty()) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("ТВОЯ ИГРОВАЯ БИБЛИОТЕКА", color = Color(0xFFBBD7F5), fontSize = 13.sp, letterSpacing = 2.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Text("Добавь приложение, чтобы оно появилось здесь", color = Color(0xFF8FA8C5), fontSize = 15.sp)
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 132.dp),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 18.dp, horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(22.dp)
+                        ) {
+                            items(games) { game ->
+                                val index = games.indexOf(game)
+                                val isSelected = selected == index
+                                val scale by animateFloatAsState(if (isSelected) 1.08f else 1f, label = "tileScale")
+                                Column(Modifier.scale(scale).clickable {
+                                    selected = index
+                                    if (soundEnabled) playTone(ToneGenerator.TONE_PROP_BEEP)
+                                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = Color(0xFF1A3454),
+                                        border = if (isSelected) BorderStroke(2.dp, Color(0xFF78C4FF)) else BorderStroke(1.dp, Color(0x335F91C5)),
+                                        shadowElevation = if (isSelected) 16.dp else 3.dp
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Icon(if (game.extension in listOf("ISO", "PKG")) Icons.Default.Gamepad else Icons.Default.Add,
+                                                    null, tint = Color(0xFFB9DCFF), modifier = Modifier.size(42.dp))
+                                                Spacer(Modifier.height(8.dp))
+                                                Text(game.extension, color = Color(0xFF8FBCEB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(9.dp))
+                                    Text(game.name, color = if (isSelected) Color.White else Color(0xFFC4D4E8),
+                                        fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val chosen = games.getOrNull(selected)
+                if (chosen != null) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(chosen.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("Выбрано • ${chosen.extension}", color = Color(0xFF9CB8D6), fontSize = 12.sp)
+                    }
+                }
+
+                Button(onClick = { picker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp).height(58.dp),
+                    shape = RoundedCornerShape(17.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2365A4))) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text("Add App", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (showSettings) {
+                AlertDialog(onDismissRequest = { showSettings = false },
+                    title = { Text("Настройки AnPS3") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Управление", fontWeight = FontWeight.Bold)
+                            listOf("Авто", "Контроллер", "Клавиатура").forEach { option ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = controlMode == option, onClick = {
+                                        controlMode = option
+                                        prefs.edit().putString("controls", option).apply()
+                                    })
+                                    Text(option)
+                                }
+                            }
+                            HorizontalDivider()
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Звуки интерфейса", Modifier.weight(1f))
+                                Switch(checked = soundEnabled, onCheckedChange = {
+                                    soundEnabled = it
+                                    prefs.edit().putBoolean("sounds", it).apply()
+                                })
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Готово") } })
+            }
+
+            if (showAccount) {
+                AlertDialog(onDismissRequest = { showAccount = false },
+                    title = { Text("Аккаунт") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AnPS3 Account", fontWeight = FontWeight.Bold)
+                            Text("Подключение PSN появится после реализации поддерживаемой авторизации. Не вводи пароль PSN в сторонние формы.")
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showAccount = false }) { Text("ОК") } })
+            }
+        }
+    }
+}
+
+private fun playTone(tone: Int) {
+    try { ToneGenerator(AudioManager.STREAM_MUSIC, 35).startTone(tone, 90) } catch (_: Exception) { }
+}
