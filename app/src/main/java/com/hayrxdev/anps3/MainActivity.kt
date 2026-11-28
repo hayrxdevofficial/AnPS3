@@ -55,18 +55,20 @@ private data class GameEntry(val name: String, val uri: Uri, val extension: Stri
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AnPS3App() }
+        setContent { AnPSApp() }
     }
 }
 
 @Composable
-private fun AnPS3App() {
+private fun AnPSApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("anps3", 0) }
     val games = remember { mutableStateListOf<GameEntry>() }
     var selected by remember { mutableIntStateOf(-1) }
     var showSettings by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
+    var showPlatformPicker by remember { mutableStateOf(false) }
+    var selectedPlatform by remember { mutableStateOf(prefs.getString("platform", "PS1") ?: "PS1") }
     var controlMode by remember { mutableStateOf(prefs.getString("controls", "Авто") ?: "Авто") }
     var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
     var startupScreen by remember { mutableStateOf(true) }
@@ -164,8 +166,10 @@ private fun AnPS3App() {
                 Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("AnPS3", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("AnPS", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("PlayStation Library", fontSize = 11.sp, color = Color(0xFF9CB8D6))
                     }
+                    OutlinedButton(onClick = { showPlatformPicker = true }) { Text("PS: $selectedPlatform ▾") }
                     val accountInteraction = remember { MutableInteractionSource() }
                     val accountHovered by accountInteraction.collectIsHoveredAsState()
                     val accountHighlighted = accountHovered || focusedControl == "account"
@@ -197,11 +201,11 @@ private fun AnPS3App() {
 
                 AnimatedVisibility(visible = revealLibrary, modifier = Modifier.weight(1f), enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 10 })) {
                 Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    if (games.isEmpty()) {
+                    if (games.none { it.extension == selectedPlatform }) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("ТВОЯ ИГРОВАЯ БИБЛИОТЕКА", color = Color(0xFFBBD7F5), fontSize = 13.sp, letterSpacing = 2.sp)
                             Spacer(Modifier.height(10.dp))
-                            Text("Добавь приложение, чтобы оно появилось здесь", color = Color(0xFF8FA8C5), fontSize = 15.sp)
+                            Text(if (selectedPlatform == "PS1") "Добавь игру PS1, чтобы она появилась здесь" else "Модуль $selectedPlatform ещё не подключён", color = Color(0xFF8FA8C5), fontSize = 15.sp)
                         }
                     } else {
                         LazyVerticalGrid(
@@ -211,7 +215,7 @@ private fun AnPS3App() {
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
                             verticalArrangement = Arrangement.spacedBy(22.dp)
                         ) {
-                            items(games) { game ->
+                            items(games.filter { it.extension == selectedPlatform }) { game ->
                                 val index = games.indexOf(game)
                                 val gameInteraction = remember { MutableInteractionSource() }
                                 val gameHovered by gameInteraction.collectIsHoveredAsState()
@@ -314,13 +318,36 @@ private fun AnPS3App() {
 
             if (startupScreen) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF0066B3)), contentAlignment = Alignment.Center) {
-                    Text("AnPS3", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Text("AnPS", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+
+            if (showPlatformPicker) {
+                AlertDialog(
+                    onDismissRequest = { showPlatformPicker = false },
+                    title = { Text("Выбрать PlayStation") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("PS1", "PS2", "PS3").forEach { platform ->
+                                OutlinedButton(
+                                    onClick = {
+                                        selectedPlatform = platform
+                                        prefs.edit().putString("platform", platform).apply()
+                                        selected = -1
+                                        showPlatformPicker = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (selectedPlatform == platform) "✓  $platform" else platform) }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showPlatformPicker = false }) { Text("Закрыть") } }
+                )
             }
 
             if (showSettings) {
                 AlertDialog(onDismissRequest = { showSettings = false },
-                    title = { Text("Настройки AnPS3") },
+                    title = { Text("Настройки AnPS") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Управление", fontWeight = FontWeight.Bold)
@@ -357,7 +384,7 @@ private fun AnPS3App() {
             if (pendingBinUri != null) {
                 AlertDialog(
                     onDismissRequest = { pendingBinUri = null; pendingCueUri = null; installerError = "" },
-                    title = { Text("AnPS3 Game Installer") },
+                    title = { Text("AnPS Game Installer") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
@@ -416,7 +443,7 @@ private fun AnPS3App() {
                     title = { Text("Аккаунт") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("AnPS3 Account", fontWeight = FontWeight.Bold)
+                            Text("AnPS Account", fontWeight = FontWeight.Bold)
                             Text("Подключение PSN появится после реализации поддерживаемой авторизации. Не вводи пароль PSN в сторонние формы.")
                         }
                     },
