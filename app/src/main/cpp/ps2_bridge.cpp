@@ -21,6 +21,7 @@
 namespace {
 void* g_core = nullptr;
 bool g_loaded = false;
+bool g_initialized = false;
 std::string g_system_dir, g_save_dir, g_last_error;
 std::vector<int16_t> g_audio;
 std::mutex g_audio_mutex;
@@ -91,7 +92,7 @@ int16_t input_state(unsigned, unsigned device, unsigned index, unsigned id) {
     if (device == RETRO_DEVICE_JOYPAD && id < 16) return g_buttons[id] ? 1 : 0;
     if (device == RETRO_DEVICE_ANALOG && index <= RETRO_DEVICE_INDEX_ANALOG_RIGHT && id <= RETRO_DEVICE_ID_ANALOG_Y) {
         const unsigned axis = index * 2 + id;
-        if (axis < 4) return g_axes[axis];
+        if (axis < 4 && g_axes[axis] != 0) return g_axes[axis];
         if (id == RETRO_DEVICE_ID_ANALOG_X) {
             return static_cast<int16_t>((g_buttons[RETRO_DEVICE_ID_JOYPAD_RIGHT] ? 32767 : 0) -
                                         (g_buttons[RETRO_DEVICE_ID_JOYPAD_LEFT] ? 32767 : 0));
@@ -156,14 +157,14 @@ bool environment(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_HW_RENDER: {
             if (!data) return false;
             auto* requested = static_cast<struct retro_hw_render_callback*>(data);
+            requested->get_current_framebuffer = get_current_framebuffer;
+            requested->get_proc_address = get_proc_address;
             g_hw_render = *requested;
-            g_hw_render.get_current_framebuffer = get_current_framebuffer;
-            g_hw_render.get_proc_address = get_proc_address;
-            if (g_hw_render.context_type != RETRO_HW_CONTEXT_OPENGLES3) {
+            if (requested->context_type != RETRO_HW_CONTEXT_OPENGLES3) {
                 g_last_error = "Ядро Play! запросило неподдерживаемый тип OpenGL-контекста.";
                 return false;
             }
-            if (g_hw_render.context_reset) g_hw_render.context_reset();
+            if (requested->context_reset) requested->context_reset();
             return true;
         }
         case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
@@ -186,10 +187,14 @@ bool load_symbol(T& out, const char* name) {
 void close_core() {
     if (g_loaded && fn_unload_game) fn_unload_game();
     if (g_hw_render.context_destroy) g_hw_render.context_destroy();
-    if (g_loaded && fn_deinit) fn_deinit();
+    if (g_initialized && fn_deinit) fn_deinit();
     g_loaded = false;
+    g_initialized = false;
     if (g_core) dlclose(g_core);
     g_core = nullptr;
+    fn_set_environment = nullptr; fn_set_video_refresh = nullptr; fn_set_audio_sample = nullptr;
+    fn_set_audio_sample_batch = nullptr; fn_set_input_poll = nullptr; fn_set_input_state = nullptr;
+    fn_init = nullptr; fn_deinit = nullptr; fn_load_game = nullptr; fn_unload_game = nullptr; fn_run = nullptr;
     g_hw_render = {};
     { std::lock_guard<std::mutex> lock(g_audio_mutex); g_audio.clear(); }
     { std::lock_guard<std::mutex> lock(g_input_mutex); std::memset(g_buttons, 0, sizeof(g_buttons)); std::memset(g_axes, 0, sizeof(g_axes)); }
@@ -239,6 +244,7 @@ Java_com_hayrxdev_anps3_Ps2Native_nativeLoad(JNIEnv* env, jobject, jstring core_
             fn_set_input_poll(input_poll);
             fn_set_input_state(input_state);
             fn_init();
+            g_initialized = true;
             struct retro_game_info info{};
             info.path = game;
             if (fn_load_game(&info)) {
