@@ -174,7 +174,7 @@ private fun AnPSApp() {
             val fileName = DocumentFile.fromSingleUri(context, uri)?.name ?: "game"
             val ext = fileName.substringAfterLast(".", "").lowercase()
             val allowed = when (selectedPlatform) {
-                "PS2" -> setOf("iso", "chd", "cso", "cue", "elf", "isz")
+                "PS2" -> setOf("iso", "chd", "cso", "elf", "isz")
                 "PS3" -> setOf("iso", "pkg")
                 "PS4" -> setOf("pkg", "iso")
                 else -> emptySet()
@@ -556,7 +556,7 @@ private fun AnPSApp() {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(pendingGenericName, color = Color(0xFFBBD7F5))
                             Text(when (selectedPlatform) {
-                                "PS2" -> "Образы: ISO, CHD, CSO, CUE, ELF, ISZ. Игровой движок PS2 ещё подключается — импорт пока не означает запуск."
+                                "PS2" -> "Образы: ISO, CHD, CSO, ISZ и ELF. Многодорожечные CUE/BIN добавим отдельно. Игровой модуль Play! подключается к экрану запуска."
                                 "PS3" -> "ISO/PKG добавятся в библиотеку. Текущий код PS3 экспериментальный и не запускает коммерческие игры."
                                 else -> "PKG/ISO добавятся в библиотеку. Совместимый PS4 ARM64-движок ещё не интегрирован."
                             }, color = Color(0xFF9CB8D6), fontSize = 12.sp)
