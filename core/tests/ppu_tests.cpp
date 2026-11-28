@@ -41,7 +41,7 @@ static void test_compare_and_conditional_branch() {
     // cmpwi cr0, r3, 9
     assert(memory.write32(4, (11u << 26) | (3u << 16) | 9u));
     // beq +8: bc BO=12, BI=2 (CR0 EQ), BD=8
-    assert(memory.write32(8, (16u << 26) | (12u << 21) | (2u << 16) | (8u << 2)));
+    assert(memory.write32(8, (16u << 26) | (12u << 21) | (2u << 16) | 8u));
     // skipped instruction would set r4=1
     assert(memory.write32(12, (14u << 26) | (4u << 21) | 1u));
     // target sets r4=2
