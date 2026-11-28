@@ -110,7 +110,7 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                     val cueFile = File(cueUri.path ?: error("Путь к CUE пуст")).canonicalFile
                     require(cueFile.isFile) { "CUE-файл не найден во внутренней папке игры" }
                     val cueText = cueFile.readText()
-                    val fileRegex = Regex("""(?im)^\\s*FILE\\s+(?:"([^"]+)"|(\\S+))\\s+(\\S+)\\s*$""")
+                    val fileRegex = Regex("""(?im)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+(\S+)\s*$""")
                     val files = fileRegex.findAll(cueText).toList()
                     require(files.isNotEmpty()) { "В CUE не найдены команды FILE" }
                     files.forEach { match ->
@@ -138,7 +138,7 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                         ?: error("Не удалось прочитать BIN")
                     val cueInput = context.contentResolver.openInputStream(cueUri)
                     val cueText = cueInput?.bufferedReader()?.use { it.readText() } ?: error("Не удалось прочитать CUE")
-                    val fileRegex = Regex("""(?im)^\\s*FILE\\s+(?:"([^"]+)"|(\\S+))\\s+(\\S+)\\s*$""")
+                    val fileRegex = Regex("""(?im)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+(\S+)\s*$""")
                     val files = fileRegex.findAll(cueText).toList()
                     require(files.size == 1) { "Для CUE с несколькими BIN выбери папку игры через Add App." }
                     val patchedCue = fileRegex.replace(cueText, "FILE \"$safeBinName\" BINARY")
