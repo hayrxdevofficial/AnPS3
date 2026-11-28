@@ -382,7 +382,7 @@ private fun AnPS3App() {
                             if (installerError.isNotBlank()) {
                                 Text(installerError, color = MaterialTheme.colorScheme.error)
                             }
-                            Text("Выбери CUE-файл, который описывает этот BIN. Сейчас установщик добавит игру в библиотеку; запуск PS1 ещё не реализован.",
+                            Text("Выбери CUE-файл, который описывает этот BIN. После установки нажми плитку игры в библиотеке, чтобы запустить её.",
                                 color = Color(0xFF9CB8D6), fontSize = 12.sp)
                         }
                     },
