@@ -1,8 +1,7 @@
 package com.hayrxdev.anps3
 
 import android.content.Intent
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -25,6 +24,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -58,6 +58,13 @@ private fun AnPS3App() {
     var controlMode by remember { mutableStateOf(prefs.getString("controls", "Авто") ?: "Авто") }
     var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
 
+    LaunchedEffect(Unit) {
+        if (soundEnabled && !prefs.getBoolean("startup_played", false)) {
+            playSound(context, R.raw.ps3_startup)
+            prefs.edit().putBoolean("startup_played", true).apply()
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -68,7 +75,7 @@ private fun AnPS3App() {
             val ext = name.substringAfterLast('.', "FILE").uppercase()
             if (games.none { it.uri == uri }) games.add(GameEntry(name.substringBeforeLast('.', name), uri, ext))
             selected = games.indexOfFirst { it.uri == uri }
-            if (soundEnabled) playTone(ToneGenerator.TONE_PROP_ACK)
+            if (soundEnabled) playSound(context, R.raw.snd_trophy)
         }
     }
 
@@ -115,7 +122,7 @@ private fun AnPS3App() {
                                 val scale by animateFloatAsState(if (isSelected) 1.08f else 1f, label = "tileScale")
                                 Column(Modifier.scale(scale).clickable {
                                     selected = index
-                                    if (soundEnabled) playTone(ToneGenerator.TONE_PROP_BEEP)
+                                    if (soundEnabled) playSound(context, R.raw.snd_cursor)
                                 }, horizontalAlignment = Alignment.CenterHorizontally) {
                                     Surface(
                                         modifier = Modifier.fillMaxWidth().aspectRatio(1f),
@@ -211,6 +218,13 @@ private fun AnPS3App() {
     }
 }
 
-private fun playTone(tone: Int) {
-    try { ToneGenerator(AudioManager.STREAM_MUSIC, 35).startTone(tone, 90) } catch (_: Exception) { }
+private fun playSound(context: android.content.Context, soundRes: Int) {
+    try {
+        MediaPlayer.create(context, soundRes)?.apply {
+            setOnCompletionListener { player -> player.release() }
+            start()
+        }
+    } catch (_: Exception) {
+        // Audio is optional; the interface remains usable if playback is unavailable.
+    }
 }
