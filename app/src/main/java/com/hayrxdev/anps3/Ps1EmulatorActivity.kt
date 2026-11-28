@@ -1,6 +1,10 @@
 package com.hayrxdev.anps3
 
 import android.graphics.Bitmap
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.view.MotionEvent
 import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent as AndroidKeyEvent
@@ -35,6 +39,8 @@ object PsxNative {
     external fun nativeGetHeight(): Int
     external fun nativeSetButton(id: Int, down: Boolean)
     external fun nativeGetLastError(): String
+    external fun nativeSetGun(x: Float, y: Float, pressed: Boolean)
+    external fun nativeReadAudio(maxSamples: Int): ShortArray
     external fun nativeUnload()
 }
 
@@ -83,6 +89,9 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var status by remember { mutableStateOf("Подготовка игры…") }
     var imageView by remember { mutableStateOf<ImageView?>(null) }
+    var audioEnabled by remember { mutableStateOf(true) }
+    var paused by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
 
     LaunchedEffect(binUri, cueUri) {
         if (binUri == null || cueUri == null) {
@@ -133,11 +142,21 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
             status = if (detail.isBlank()) "Не удалось загрузить игру: причина не определена." else "Не удалось загрузить игру: $detail"
             return@LaunchedEffect
         }
-        status = "Игра запущена • H / Enter — Start"
-
+        status = "Игра запущена • звук включён"
+        val minBuffer = AudioTrack.getMinBufferSize(44100, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val audioTrack = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(minBuffer, 16384))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        audioTrack.play()
+        try {
         while (isActive) {
             val frame = withContext(Dispatchers.Default) {
-                PsxNative.nativeRunFrame()
+                if (!paused) PsxNative.nativeRunFrame()
+                val audio = PsxNative.nativeReadAudio(8192)
+                if (audioEnabled && !paused && audio.isNotEmpty()) audioTrack.write(audio, 0, audio.size, AudioTrack.WRITE_NON_BLOCKING)
                 val pixels = PsxNative.nativeGetFrame()
                 val width = PsxNative.nativeGetWidth()
                 val height = PsxNative.nativeGetHeight()
@@ -154,6 +173,7 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
             }
             delay(16)
         }
+        } finally { audioTrack.pause(); audioTrack.flush(); audioTrack.release() }
     }
 
     Surface(Modifier.fillMaxSize(), color = Color.Black) {
@@ -171,11 +191,38 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setBackgroundColor(android.graphics.Color.BLACK)
                         imageView = this
+                        setOnTouchListener { view, event ->
+                            val nx = ((event.x / view.width.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
+                            val ny = ((event.y / view.height.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> PsxNative.nativeSetGun(nx, ny, event.actionMasked == MotionEvent.ACTION_DOWN)
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> PsxNative.nativeSetGun(nx, ny, false)
+                            }
+                            true
+                        }
+                        setOnGenericMotionListener { view, event ->
+                            if (event.action == MotionEvent.ACTION_HOVER_MOVE) {
+                                val nx = ((event.x / view.width.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
+                                val ny = ((event.y / view.height.coerceAtLeast(1)) * 2f - 1f).coerceIn(-1f, 1f)
+                                PsxNative.nativeSetGun(nx, ny, false)
+                                true
+                            } else false
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 update = { imageView = it }
             )
+            Row(Modifier.fillMaxWidth().background(Color(0xFF101D2D)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { paused = !paused }) { Text(if (paused) "Продолжить" else "Пауза") }
+                Spacer(Modifier.width(6.dp))
+                Button(onClick = { audioEnabled = !audioEnabled; if (!audioEnabled) status = "Звук выключен" }) { Text(if (audioEnabled) "Звук ВКЛ" else "Звук ВЫКЛ") }
+                Spacer(Modifier.width(6.dp))
+                Button(onClick = { showHelp = !showHelp }) { Text("Инструкция") }
+            }
+            if (showHelp) {
+                Text("Клавиатура: WASD — движение; стрелки — крестовина; E — квадрат; R — круг; T — треугольник; Y — крест; H / Enter — Start.\nGunCon: наведение мышью (Samsung DeX) или пальцем по игровому экрану; касание/ЛКМ — выстрел. Если игра не реагирует, профиль управления может не поддерживать GunCon в текущей конфигурации ядра.", color = Color(0xFFE2EAF4), modifier = Modifier.fillMaxWidth().background(Color(0xFF18283B)).padding(10.dp))
+            }
             Text(
                 status,
                 color = Color(0xFFB8D5F2),
