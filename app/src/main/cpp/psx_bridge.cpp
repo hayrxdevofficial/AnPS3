@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <mutex>
 #include "libretro.h"
 
 #define LOG_TAG "AnPS3-PS1"
@@ -18,6 +19,10 @@ void* g_core = nullptr;
 bool g_loaded = false;
 std::string g_system_dir, g_save_dir, g_last_error;
 std::vector<uint32_t> g_pixels;
+std::vector<int16_t> g_audio;
+std::mutex g_audio_mutex;
+int16_t g_gun_x = 0, g_gun_y = 0;
+bool g_gun_trigger = false;
 unsigned g_width = 0, g_height = 0;
 enum retro_pixel_format g_pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
 bool g_buttons[16] = {};
@@ -76,12 +81,30 @@ void video_refresh(const void* data, unsigned width, unsigned height, size_t pit
     }
 }
 
-void audio_sample(int16_t, int16_t) {}
-size_t audio_sample_batch(const int16_t*, size_t frames) { return frames; }
+void audio_sample(int16_t left, int16_t right) {
+    std::lock_guard<std::mutex> lock(g_audio_mutex);
+    if (g_audio.size() + 2 <= 88200) { g_audio.push_back(left); g_audio.push_back(right); }
+}
+size_t audio_sample_batch(const int16_t* data, size_t frames) {
+    if (!data || !frames) return 0;
+    std::lock_guard<std::mutex> lock(g_audio_mutex);
+    const size_t limit = 88200;
+    const size_t room = limit - std::min(g_audio.size(), limit);
+    const size_t count = std::min(frames * 2, room);
+    g_audio.insert(g_audio.end(), data, data + count);
+    return count / 2;
+}
 void input_poll() {}
 
 int16_t input_state(unsigned, unsigned device, unsigned index, unsigned id) {
     if (device == RETRO_DEVICE_JOYPAD && id < 16) return g_buttons[id] ? 1 : 0;
+    if (device == RETRO_DEVICE_LIGHTGUN) {
+        if (id == RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X) return g_gun_x;
+        if (id == RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y) return g_gun_y;
+        if (id == RETRO_DEVICE_ID_LIGHTGUN_TRIGGER) return g_gun_trigger ? 1 : 0;
+        if (id == RETRO_DEVICE_ID_LIGHTGUN_RELOAD) return 0;
+        if (id == RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN) return 0;
+    }
     if (device == RETRO_DEVICE_ANALOG && index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
         if (id == RETRO_DEVICE_ID_ANALOG_X) return static_cast<int16_t>((g_buttons[RETRO_DEVICE_ID_JOYPAD_RIGHT] ? 32767 : 0) - (g_buttons[RETRO_DEVICE_ID_JOYPAD_LEFT] ? 32767 : 0));
         if (id == RETRO_DEVICE_ID_ANALOG_Y) return static_cast<int16_t>((g_buttons[RETRO_DEVICE_ID_JOYPAD_DOWN] ? 32767 : 0) - (g_buttons[RETRO_DEVICE_ID_JOYPAD_UP] ? 32767 : 0));
@@ -150,6 +173,8 @@ void close_core() {
     if (g_core) dlclose(g_core);
     g_core = nullptr;
     g_pixels.clear();
+    { std::lock_guard<std::mutex> lock(g_audio_mutex); g_audio.clear(); }
+    g_gun_x = g_gun_y = 0; g_gun_trigger = false;
     g_width = g_height = 0;
     std::memset(g_buttons, 0, sizeof(g_buttons));
 }
@@ -252,4 +277,20 @@ Java_com_hayrxdev_anps3_PsxNative_nativeUnload(JNIEnv*, jobject) { close_core();
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_hayrxdev_anps3_PsxNative_nativeGetLastError(JNIEnv* env, jobject) {
     return env->NewStringUTF(g_last_error.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_hayrxdev_anps3_PsxNative_nativeSetGun(JNIEnv*, jobject, jfloat x, jfloat y, jboolean pressed) {
+    g_gun_x = static_cast<int16_t>(std::max(-32767.0f, std::min(32767.0f, x * 32767.0f)));
+    g_gun_y = static_cast<int16_t>(std::max(-32767.0f, std::min(32767.0f, y * 32767.0f)));
+    g_gun_trigger = pressed == JNI_TRUE;
+}
+extern "C" JNIEXPORT jshortArray JNICALL
+Java_com_hayrxdev_anps3_PsxNative_nativeReadAudio(JNIEnv* env, jobject, jint maxSamples) {
+    std::lock_guard<std::mutex> lock(g_audio_mutex);
+    const size_t count = std::min(g_audio.size(), static_cast<size_t>(std::max(0, maxSamples)));
+    jshortArray result = env->NewShortArray(static_cast<jsize>(count));
+    if (count && result) env->SetShortArrayRegion(result, 0, static_cast<jsize>(count), reinterpret_cast<const jshort*>(g_audio.data()));
+    if (count) g_audio.erase(g_audio.begin(), g_audio.begin() + static_cast<ptrdiff_t>(count));
+    return result;
 }
