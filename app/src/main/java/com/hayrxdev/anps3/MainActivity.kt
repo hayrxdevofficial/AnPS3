@@ -134,6 +134,22 @@ private fun AnPSApp() {
         }
     }
 
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            zipImportStatus = "Распаковка ZIP…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { ZipGameImporter.importPs1Zip(context, uri) } }
+                result.onSuccess { imported ->
+                    val entry = GameEntry(imported.name, imported.binUri, "PS1", imported.cueUri)
+                    val existing = games.indexOfFirst { it.name == entry.name && it.extension == "PS1" }
+                    if (existing >= 0) games[existing] = entry else games.add(entry)
+                    selected = games.indexOf(entry)
+                    zipImportStatus = "Добавлено: " + entry.name
+                }.onFailure { zipImportStatus = "Ошибка ZIP: " + (it.message ?: "не удалось распаковать") }
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
