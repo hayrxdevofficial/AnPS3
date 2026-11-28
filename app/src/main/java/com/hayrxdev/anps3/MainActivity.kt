@@ -59,10 +59,7 @@ private fun AnPS3App() {
     var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
 
     LaunchedEffect(Unit) {
-        if (soundEnabled && !prefs.getBoolean("startup_played", false)) {
-            playSound(context, R.raw.ps3_startup)
-            prefs.edit().putBoolean("startup_played", true).apply()
-        }
+        if (soundEnabled) playSound(context, R.raw.ps3_startup)
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
