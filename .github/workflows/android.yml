@@ -20,6 +20,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Build and test AnPS3 core
+        run: |
+          cmake -S core -B core/build
+          cmake --build core/build --parallel 2
+          ctest --test-dir core/build --output-on-failure
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
