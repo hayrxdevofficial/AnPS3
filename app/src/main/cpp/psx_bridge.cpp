@@ -21,6 +21,7 @@ std::string g_system_dir, g_save_dir, g_last_error;
 std::vector<uint32_t> g_pixels;
 std::vector<int16_t> g_audio;
 std::mutex g_audio_mutex;
+std::mutex g_input_mutex;
 int16_t g_gun_x = 0, g_gun_y = 0;
 bool g_gun_trigger = false;
 unsigned g_width = 0, g_height = 0;
@@ -111,7 +112,7 @@ size_t audio_sample_batch(const int16_t* data, size_t frames) {
 void input_poll() {}
 
 int16_t input_state(unsigned, unsigned device, unsigned index, unsigned id) {
-    if (device == RETRO_DEVICE_JOYPAD && id < 16) return g_buttons[id] ? 1 : 0;
+    if (device == RETRO_DEVICE_JOYPAD && id < 16) { std::lock_guard<std::mutex> lock(g_input_mutex); return g_buttons[id] ? 1 : 0; }
     if (device == RETRO_DEVICE_LIGHTGUN) {
         if (id == RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X) return g_gun_x;
         if (id == RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y) return g_gun_y;
@@ -120,6 +121,7 @@ int16_t input_state(unsigned, unsigned device, unsigned index, unsigned id) {
         if (id == RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN) return 0;
     }
     if (device == RETRO_DEVICE_ANALOG && index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
+        std::lock_guard<std::mutex> lock(g_input_mutex);
         if (id == RETRO_DEVICE_ID_ANALOG_X) return static_cast<int16_t>((g_buttons[RETRO_DEVICE_ID_JOYPAD_RIGHT] ? 32767 : 0) - (g_buttons[RETRO_DEVICE_ID_JOYPAD_LEFT] ? 32767 : 0));
         if (id == RETRO_DEVICE_ID_ANALOG_Y) return static_cast<int16_t>((g_buttons[RETRO_DEVICE_ID_JOYPAD_DOWN] ? 32767 : 0) - (g_buttons[RETRO_DEVICE_ID_JOYPAD_UP] ? 32767 : 0));
     }
@@ -190,7 +192,7 @@ void close_core() {
     { std::lock_guard<std::mutex> lock(g_audio_mutex); g_audio.clear(); }
     g_gun_x = g_gun_y = 0; g_gun_trigger = false;
     g_width = g_height = 0;
-    std::memset(g_buttons, 0, sizeof(g_buttons));
+    { std::lock_guard<std::mutex> lock(g_input_mutex); std::memset(g_buttons, 0, sizeof(g_buttons)); }
 }
 }
 
@@ -282,7 +284,7 @@ Java_com_hayrxdev_anps3_PsxNative_nativeGetHeight(JNIEnv*, jobject) { return sta
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_hayrxdev_anps3_PsxNative_nativeSetButton(JNIEnv*, jobject, jint id, jboolean down) {
-    if (id >= 0 && id < 16) g_buttons[id] = down == JNI_TRUE;
+    if (id >= 0 && id < 16) { std::lock_guard<std::mutex> lock(g_input_mutex); g_buttons[id] = down == JNI_TRUE; }
 }
 
 extern "C" JNIEXPORT void JNICALL
