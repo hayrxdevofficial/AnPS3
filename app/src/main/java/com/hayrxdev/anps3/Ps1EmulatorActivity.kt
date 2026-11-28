@@ -96,7 +96,7 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                 val cueName = DocumentFile.fromSingleUri(context, cueUri)?.name ?: "game.cue"
                 val safeBinName = File(binName).name
                 val safeCueName = File(cueName).name
-                val gameDir = File(context.filesDir, "ps1/\${safeBinName.hashCode().toUInt().toString(16)}")
+                val gameDir = File(context.filesDir, "ps1/${safeBinName.hashCode().toUInt().toString(16)}")
                 gameDir.mkdirs()
                 val binFile = File(gameDir, safeBinName)
                 context.contentResolver.openInputStream(binUri)?.use { input ->
@@ -104,10 +104,10 @@ private fun Ps1EmulatorScreen(binUri: Uri?, cueUri: Uri?, onExit: () -> Unit) {
                 } ?: error("Не удалось прочитать BIN")
                 val cueText = context.contentResolver.openInputStream(cueUri)?.bufferedReader()?.use { it.readText() }
                     ?: error("Не удалось прочитать CUE")
-                val fileLine = Regex("(?im)^\\\\s*FILE\\\\s+(?:\\"[^\\"]+\\"|\\\\S+)\\\\s+BINARY\\\\s*$")
+                val fileLine = Regex("(?im)^\\s*FILE\\s+(?:\"[^\"]+\"|\\S+)\\s+BINARY\\s*$")
                 val matches = fileLine.findAll(cueText).toList()
                 if (matches.size != 1) error("Пока поддерживается CUE с одной дорожкой BIN.")
-                val patchedCue = fileLine.replace(cueText, "FILE \\"\$safeBinName\\" BINARY")
+                val patchedCue = fileLine.replace(cueText, "FILE \"$safeBinName\" BINARY")
                 val cueFile = File(gameDir, safeCueName)
                 cueFile.writeText(patchedCue)
                 cueFile.absolutePath
