@@ -100,7 +100,7 @@ header b{color:#fff}
 .key{border:1px solid #49617f;background:linear-gradient(145deg,#344c6b,#1b2b41 70%);color:#f2f7ff;border-radius:14px;box-shadow:0 5px 0 #0a111c,0 7px 15px #0008,inset 0 1px #ffffff24;font-weight:800;font-size:clamp(16px,4vw,23px);display:flex;align-items:center;justify-content:center;touch-action:none;outline:none}
 .key.down{transform:translateY(4px);box-shadow:0 1px 0 #0a111c,inset 0 2px 9px #0008;background:linear-gradient(145deg,#547ca8,#2b4564);border-color:#8bb9eb}
 .dpad .key{border-radius:12px}
-.up{grid-area:1/2}.left{grid-area:2/1}.right{grid-area:2/3}.down{grid-area:3/2}
+.up{grid-area:1/2}.left{grid-area:2/1}.right{grid-area:2/3}.dpad-down{grid-area:3/2}
 .center{display:flex;flex-direction:column;align-items:center;gap:16px}
 .brand{font-size:clamp(18px,3vw,27px);font-weight:900;letter-spacing:.08em;color:#d9eaff}
 .brand span{color:#5da7ff}
@@ -138,7 +138,7 @@ footer{flex:none;text-align:center;height:22px;color:#7189a7;font-size:10px;lett
    <button class="key up" data-id="4" aria-label="Вверх">▲</button>
    <button class="key left" data-id="6" aria-label="Влево">◀</button>
    <button class="key right" data-id="7" aria-label="Вправо">▶</button>
-   <button class="key down" data-id="5" aria-label="Вниз">▼</button>
+   <button class="key dpad-down" data-id="5" aria-label="Вниз">▼</button>
   </div>
  </section>
  <section class="center">
