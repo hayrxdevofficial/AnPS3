@@ -169,7 +169,8 @@ Java_com_hayrxdev_anps3_PsxNative_nativeLoad(JNIEnv* env, jobject, jstring core_
     g_save_dir = save ? save : "";
     g_core = dlopen(core, RTLD_NOW | RTLD_LOCAL);
     if (!g_core) {
-        g_last_error = std::string("dlopen: ") + (dlerror() ? dlerror() : "неизвестная ошибка");
+        const char* load_error = dlerror();
+        g_last_error = std::string("dlopen: ") + (load_error ? load_error : "неизвестная ошибка");
         LOGE("%s", g_last_error.c_str());
         env->ReleaseStringUTFChars(core_path, core);
         env->ReleaseStringUTFChars(cue_path, cue);
