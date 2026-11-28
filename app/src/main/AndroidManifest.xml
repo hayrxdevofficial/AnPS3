@@ -8,6 +8,10 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity
+            android:name=".Ps2EmulatorActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+        <activity
             android:name=".Ps1EmulatorActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape" />
