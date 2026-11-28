@@ -115,8 +115,8 @@ CueParseResult parse_cue_sheet(const std::string& text) {
         } else if (command == "INDEX") {
             unsigned index = 0;
             std::string timestamp;
-            if (!(row >> index >> timestamp) || index != 1 || !saw_track) {
-                result.error = "Only INDEX 01 is currently supported";
+            if (!(row >> index >> timestamp) || index > 99 || !saw_track) {
+                result.error = "Invalid INDEX declaration";
                 return result;
             }
             unsigned frames = 0;
@@ -124,12 +124,14 @@ CueParseResult parse_cue_sheet(const std::string& text) {
                 result.error = "Invalid INDEX 01 timestamp";
                 return result;
             }
-            auto& track = result.info.tracks.back();
-            if (track.index01_frames != 0) {
-                result.error = "Duplicate INDEX 01";
-                return result;
+            if (index == 1) {
+                auto& track = result.info.tracks.back();
+                if (track.index01_frames != 0) {
+                    result.error = "Duplicate INDEX 01";
+                    return result;
+                }
+                track.index01_frames = frames;
             }
-            track.index01_frames = frames;
         } else {
             result.error = "Unsupported CUE directive: " + command;
             return result;
