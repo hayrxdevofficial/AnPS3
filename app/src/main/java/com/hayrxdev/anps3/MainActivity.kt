@@ -72,6 +72,9 @@ private fun AnPSApp() {
     var zipImportStatus by remember { mutableStateOf("") }
     var selected by remember { mutableIntStateOf(-1) }
     var showSettings by remember { mutableStateOf(false) }
+    var showBiosViewer by remember { mutableStateOf(false) }
+    var biosReport by remember { mutableStateOf("Выбери BIOS, firmware, ELF или PKG для анализа.") }
+    var biosLoading by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     var showStore by remember { mutableStateOf(false) }
     var storeSearch by remember { mutableStateOf("") }
@@ -197,12 +200,25 @@ private fun AnPSApp() {
             val ext = fileName.substringAfterLast(".", "").lowercase()
             val allowed = when (selectedPlatform) {
                 "PS2" -> setOf("iso", "chd", "cso", "elf", "isz")
-                "PS3" -> setOf("iso", "pkg")
-                "PS4" -> setOf("pkg", "iso")
+                "PS3" -> setOf("iso", "pkg", "elf")
+                "PS4" -> setOf("pkg", "iso", "elf")
                 else -> emptySet()
             }
             if (ext !in allowed) installerError = "Для $selectedPlatform неподдерживаемый тип файла: .$ext"
             else { pendingGenericUri = uri; pendingGenericName = fileName; installerError = "" }
+        }
+    }
+
+    val biosFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            biosLoading = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { BiosInspector.inspect(context, uri).asText() } }
+                biosReport = result.getOrElse { "Не удалось прочитать файл: ${it.message ?: "ошибка доступа"}" }
+                biosLoading = false
+                showBiosViewer = true
+            }
         }
     }
 
@@ -317,6 +333,15 @@ private fun AnPSApp() {
                                                         putExtra("gameUri", game.uri.toString())
                                                     }
                                                 )
+                                            } else if (game.extension == "PS3" || game.extension == "PS4") {
+                                                biosLoading = true
+                                                scope.launch {
+                                                    val result = withContext(Dispatchers.IO) { runCatching { BiosInspector.inspect(context, game.uri).asText() } }
+                                                    biosReport = result.getOrElse { "Не удалось проверить файл: ${it.message ?: "ошибка чтения"}" } +
+                                                        "\n\nИгровой движок ${game.extension} пока не запускает эту игру."
+                                                    biosLoading = false
+                                                    showBiosViewer = true
+                                                }
                                             } else {
                                                 android.widget.Toast.makeText(context, "${game.extension}: игровой движок ещё не подключён. Игра сохранена в библиотеке.", android.widget.Toast.LENGTH_LONG).show()
                                             }
@@ -495,6 +520,13 @@ private fun AnPSApp() {
                             Text("H — PS / Home")
                             Text("Управление активно в режимах «Авто» и «Клавиатура».")
                             HorizontalDivider()
+                            Text("Система", fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = { showSettings = false; showBiosViewer = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("BIOSPS — BIOS / Firmware Viewer") }
+                            Text("Чтение выбранных файлов без root и без прав администратора Android.", color = Color(0xFF9CB8D6), fontSize = 11.sp)
+                            HorizontalDivider()
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Звуки интерфейса", Modifier.weight(1f))
                                 Switch(checked = soundEnabled, onCheckedChange = {
@@ -505,6 +537,38 @@ private fun AnPSApp() {
                         }
                     },
                     confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Готово") } })
+            }
+
+            if (showBiosViewer) {
+                AlertDialog(
+                    onDismissRequest = { showBiosViewer = false },
+                    title = { Text("BIOSPS — анализ BIOS / Firmware") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                if (biosLoading) "Анализ файла…" else biosReport,
+                                color = Color(0xFFBBD7F5),
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                maxLines = 22,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "BIOSPS только читает файл, вычисляет SHA-256 и проверяет известные заголовки. Он не устанавливает, не изменяет и не расшифровывает прошивки.",
+                                color = Color(0xFF9CB8D6),
+                                fontSize = 11.sp
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            biosFilePicker.launch(arrayOf("*/*"))
+                        }) { Text("Выбрать файл") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBiosViewer = false }) { Text("Закрыть") }
+                    }
+                )
             }
 
             if (pendingBinUri != null) {
@@ -579,8 +643,8 @@ private fun AnPSApp() {
                             Text(pendingGenericName, color = Color(0xFFBBD7F5))
                             Text(when (selectedPlatform) {
                                 "PS2" -> "Образы: ISO, CHD, CSO, ISZ и ELF. Многодорожечные CUE/BIN добавим отдельно. Play! использует встроенный HLE BIOS — отдельный BIOS-файл не нужен."
-                                "PS3" -> "ISO/PKG добавятся в библиотеку. Текущий код PS3 экспериментальный и не запускает коммерческие игры."
-                                else -> "PKG/ISO добавятся в библиотеку. Совместимый PS4 ARM64-движок ещё не интегрирован."
+                                "PS3" -> "ISO, PKG и ELF добавляются в библиотеку. Сейчас развиваем загрузчик ELF, анализ PKG и PowerPC/PPU; полноценный игровой запуск ещё не готов."
+                                else -> "PKG, ISO и ELF добавляются в библиотеку для анализа. PS4 использует x86-64, но полноценный совместимый движок и запуск игр ещё не реализованы."
                             }, color = Color(0xFF9CB8D6), fontSize = 12.sp)
                         }
                     },
