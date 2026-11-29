@@ -4,11 +4,14 @@ import android.graphics.PixelFormat
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent as AndroidKeyEvent
+import android.view.View
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -53,14 +56,41 @@ object Ps2Native {
 class Ps2EmulatorActivity : ComponentActivity() {
     private var gameSurface: GLSurfaceView? = null
 
+    @Suppress("DEPRECATION")
+    private fun enterImmersiveMode() {
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        )
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterImmersiveMode()
         val game = intent.getStringExtra("gameUri")?.let(Uri::parse)
         setContent {
             MaterialTheme {
-                Ps2EmulatorScreen(game, onSurfaceReady = { gameSurface = it }, onExit = { finish() })
+                Ps2EmulatorScreen(
+                    game,
+                    onSurfaceReady = { gameSurface = it },
+                    onExit = { finish() },
+                    isAndroidOnline = { isAndroidNetworkValidated() }
+                )
             }
         }
+    }
+
+    private fun isAndroidNetworkValidated(): Boolean {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     override fun dispatchKeyEvent(event: AndroidKeyEvent): Boolean {
@@ -88,6 +118,7 @@ class Ps2EmulatorActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        enterImmersiveMode()
         gameSurface?.onResume()
     }
 
@@ -109,15 +140,37 @@ class Ps2EmulatorActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Ps2EmulatorScreen(gameUri: Uri?, onSurfaceReady: (GLSurfaceView) -> Unit, onExit: () -> Unit) {
+private fun Ps2EmulatorScreen(
+    gameUri: Uri?,
+    onSurfaceReady: (GLSurfaceView) -> Unit,
+    onExit: () -> Unit,
+    isAndroidOnline: () -> Boolean
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var gamePath by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Подготовка PS2…") }
     var paused by remember { mutableStateOf(false) }
     var scEnabled by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var androidOnline by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val scServer = remember { ServerController { id, down -> Ps2Native.nativeSetButton(id, down) } }
     DisposableEffect(scServer) { onDispose { scServer.stop() } }
+
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            androidOnline = runCatching(isAndroidOnline).getOrDefault(false)
+            delay(2000)
+        }
+    }
+
+    LaunchedEffect(controlsVisible, gamePath, notice, scEnabled) {
+        if (controlsVisible && gamePath != null && notice == null) {
+            delay(3500)
+            controlsVisible = false
+        }
+    }
 
     LaunchedEffect(gameUri) {
         if (gameUri == null) {
@@ -143,7 +196,7 @@ private fun Ps2EmulatorScreen(gameUri: Uri?, onSurfaceReady: (GLSurfaceView) -> 
         }
         result.onSuccess {
             gamePath = it
-            status = "Образ подготовлен • создаём GLES 3 экран…"
+            status = "ISO подготовлен • запускаем Play!…"
         }.onFailure {
             status = "Ошибка чтения игры: ${it.message ?: "неизвестная ошибка"}"
         }
@@ -174,13 +227,14 @@ private fun Ps2EmulatorScreen(gameUri: Uri?, onSurfaceReady: (GLSurfaceView) -> 
     }
 
     Surface(Modifier.fillMaxSize(), color = Color.Black) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().background(Color(0xFF101D2D)).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("AnPS3 • PS2 / Play!", color = Color.White, modifier = Modifier.weight(1f))
-                Button(onClick = onExit) { Text("Выйти") }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).pointerInteropFilter { event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) controlsVisible = true
+                false
             }
+        ) {
             if (gamePath == null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(status, color = Color(0xFFB8D5F2))
                 }
             } else {
@@ -199,7 +253,7 @@ private fun Ps2EmulatorScreen(gameUri: Uri?, onSurfaceReady: (GLSurfaceView) -> 
                                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
                                     if (!coreLoaded) {
                                         coreLoaded = Ps2Native.nativeLoad(corePath, path, systemDir.absolutePath, saveDir.absolutePath)
-                                        val detail = if (coreLoaded) "PS2 запущена • Play! ARM64 • OpenGL ES 3" else "Ошибка запуска PS2: ${Ps2Native.nativeGetLastError()}"
+                                        val detail = if (coreLoaded) "PS2 запущена • Play! ARM64" else "Ошибка запуска PS2: ${Ps2Native.nativeGetLastError()}"
                                         mainHandler.post { status = detail }
                                     } else {
                                         Ps2Native.nativeContextReset()
@@ -214,44 +268,68 @@ private fun Ps2EmulatorScreen(gameUri: Uri?, onSurfaceReady: (GLSurfaceView) -> 
                             onSurfaceReady(this)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().weight(1f)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
-            Row(Modifier.fillMaxWidth().background(Color(0xFF101D2D)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { paused = !paused }) { Text(if (paused) "Продолжить" else "Пауза") }
-                Button(onClick = { scEnabled = !scEnabled; if (scEnabled) scServer.start() else scServer.stop() }) { Text(if (scEnabled) "Отключить SC" else "SC") }
-                Text("WASD • E/R/T/Y • H/Enter", color = Color(0xFFB8D5F2), modifier = Modifier.weight(1f))
-            }
-            if (scEnabled) {
-                Text("Открой на втором устройстве в той же Wi-Fi сети:\n${scServer.address}", color = Color(0xFFB8D5F2), modifier = Modifier.fillMaxWidth().background(Color(0xFF18283B)).padding(8.dp))
-            }
-            Row(Modifier.fillMaxWidth().background(Color(0xFF101D2D)).padding(6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Ps2PadKey("▲", 4); Ps2PadKey("◀", 6); Ps2PadKey("▼", 5); Ps2PadKey("▶", 7)
-                Ps2PadKey("□", 1); Ps2PadKey("○", 8); Ps2PadKey("△", 9); Ps2PadKey("×", 0)
-                Ps2PadKey("START", 3); Ps2PadKey("SELECT", 2)
-            }
-            Text(status, color = Color(0xFFB8D5F2), modifier = Modifier.fillMaxWidth().background(Color(0xFF101D2D)).padding(8.dp))
-        }
-    }
-}
 
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun Ps2PadKey(label: String, id: Int) {
-    Box(
-        Modifier
-            .sizeIn(minWidth = 34.dp, minHeight = 42.dp)
-            .background(Color(0xFF243D59), RoundedCornerShape(9.dp))
-            .pointerInteropFilter { event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> Ps2Native.nativeSetButton(id, true)
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> Ps2Native.nativeSetButton(id, false)
+            if (controlsVisible || gamePath == null) {
+                Row(
+                    Modifier.align(Alignment.TopEnd).fillMaxWidth()
+                        .background(Color(0xCC101D2D), RoundedCornerShape(bottomStart = 16.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (androidOnline) "● Android" else "○ Android",
+                        color = if (androidOnline) Color(0xFF75D99A) else Color(0xFFFFB36B),
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Button(onClick = {
+                        notice = if (androidOnline) {
+                            "Android подключён к интернету, но виртуальный сетевой адаптер PS2 пока не подключён. NCPS не будет показывать ложный статус онлайн."
+                        } else {
+                            "Android сейчас не имеет подтверждённого интернет-подключения. Подключи Wi‑Fi или мобильную сеть."
+                        }
+                    }) { Text("Network Connect PS (NCPS)") }
+                    Spacer(Modifier.width(6.dp))
+                    Button(onClick = {
+                        scEnabled = !scEnabled
+                        if (scEnabled) scServer.start() else scServer.stop()
+                        notice = if (scEnabled) "SC включён. Открой адрес на втором устройстве в той же Wi‑Fi сети: ${scServer.address}" else "SC отключён."
+                    }) { Text(if (scEnabled) "SC ✓" else "SC") }
+                    Spacer(Modifier.width(6.dp))
+                    Button(onClick = onExit) { Text("Выйти") }
                 }
-                true
             }
-            .padding(horizontal = 7.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = Color.White)
+
+            if (controlsVisible && scEnabled && gamePath != null) {
+                Text(
+                    "SC: ${scServer.address}",
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .background(Color(0xCC101D2D), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+
+            if (controlsVisible && notice != null) {
+                Column(
+                    Modifier.align(Alignment.Center).fillMaxWidth(0.88f)
+                        .background(Color(0xF21A2A3D), RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(notice!!, color = Color.White)
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { notice = null; controlsVisible = true }) { Text("Понятно") }
+                }
+            }
+
+            if (gamePath != null && status.startsWith("Ошибка")) {
+                Text(status, color = Color.White, modifier = Modifier.align(Alignment.Center)
+                    .background(Color(0xDD7A2020), RoundedCornerShape(12.dp)).padding(14.dp))
+            }
+        }
     }
 }
