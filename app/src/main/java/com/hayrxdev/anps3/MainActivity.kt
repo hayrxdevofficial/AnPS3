@@ -75,7 +75,9 @@ private fun AnPSApp() {
     var showBiosViewer by remember { mutableStateOf(false) }
     var biosReport by remember { mutableStateOf("Выбери BIOS, firmware, ELF или PKG для анализа.") }
     var biosLoading by remember { mutableStateOf(false) }
-    var showAccount by remember { mutableStateOf(false) }
+    var profiles by remember { mutableStateOf(prefs.getStringSet("local_profiles", setOf("Игрок 1"))?.toList()?.ifEmpty { listOf("Игрок 1") } ?: listOf("Игрок 1")) }
+    var activeProfile by remember { mutableStateOf(prefs.getString("active_profile", profiles.first()) ?: profiles.first()) }
+    var showAccount by remember { mutableStateOf(!prefs.getBoolean("profile_selected", false)) }
     var showStore by remember { mutableStateOf(false) }
     var storeSearch by remember { mutableStateOf("") }
     var pendingCoverUri by remember { mutableStateOf<Uri?>(null) }
@@ -255,7 +257,7 @@ private fun AnPSApp() {
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("AnPS", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("PlayStation Library", fontSize = 11.sp, color = Color(0xFF9CB8D6))
+                        Text("Добро пожаловать, $activeProfile", fontSize = 11.sp, color = Color(0xFF9CB8D6))
                     }
                     OutlinedButton(onClick = { showPlatformPicker = true }) { Text("PS: $selectedPlatform ▾") }
                     OutlinedButton(onClick = { showStore = true }) { Text("Магазин") }
@@ -666,15 +668,26 @@ private fun AnPSApp() {
             }
 
             if (showAccount) {
-                AlertDialog(onDismissRequest = { showAccount = false },
-                    title = { Text("Аккаунт") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("AnPS Account", fontWeight = FontWeight.Bold)
-                            Text("Подключение PSN появится после реализации поддерживаемой авторизации. Не вводи пароль PSN в сторонние формы.")
-                        }
+                LocalProfilePicker(
+                    profiles = profiles,
+                    activeProfile = activeProfile,
+                    onChoose = { name ->
+                        activeProfile = name
+                        prefs.edit().putString("active_profile", name).putBoolean("profile_selected", true).apply()
+                        showAccount = false
                     },
-                    confirmButton = { TextButton(onClick = { showAccount = false }) { Text("ОК") } })
+                    onAdd = { name ->
+                        profiles = (profiles + name).distinct()
+                        activeProfile = name
+                        prefs.edit()
+                            .putStringSet("local_profiles", profiles.toSet())
+                            .putString("active_profile", name)
+                            .putBoolean("profile_selected", true)
+                            .apply()
+                        showAccount = false
+                    },
+                    onDismiss = { showAccount = false }
+                )
             }
         }
     }
