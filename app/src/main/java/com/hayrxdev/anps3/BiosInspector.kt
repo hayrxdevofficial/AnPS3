@@ -115,10 +115,15 @@ object BiosInspector {
             details += "Содержимое прошивки не распаковывалось и не изменялось"
         } else {
             val marker = findScph(bytes)
-            if (marker != null) {
+            val romVersion = findRomVersion(bytes)
+            if (marker != null || romVersion != null) {
                 type = "PlayStation BIOS image candidate"
-                platform = if (ext in setOf("rom1", "rom2", "erom")) "PS2 component candidate" else "PS1/PS2 BIOS candidate"
-                details += "Найдена строка версии: $marker"
+                platform = if (ext in setOf("rom1", "rom2", "erom", "nvm") || romVersion != null) "PS2 BIOS/component candidate" else "PS1/PS2 BIOS candidate"
+                if (marker != null) details += "Идентификатор BIOS: $marker"
+                if (romVersion != null) {
+                    details += "Кандидат ROMVER: $romVersion"
+                    details += "Дата из ROMVER: ${romVersion.takeLast(8)}"
+                }
             } else if (ext in setOf("bin", "rom", "bios", "rom1", "rom2", "erom", "nvm")) {
                 type = "BIOS/ROM binary candidate"
                 platform = if (ext in setOf("rom1", "rom2", "erom", "nvm")) "PS2 component candidate" else "PS1/PS2: не подтверждено"
@@ -156,6 +161,20 @@ object BiosInspector {
             val value = bytes[index].toInt() and 0xff
             if (value in 32..126) value.toChar().toString() else " "
         }
+
+    private fun findRomVersion(bytes: ByteArray): String? {
+        // ROMVER is commonly represented as four digits, two region letters, and an eight-digit date.
+        val digits = "0123456789"
+        val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        for (i in 0..(bytes.size - 14).coerceAtLeast(-1)) {
+            var valid = true
+            for (j in 0 until 4) if ((bytes[i + j].toInt() and 0xff).toChar() !in digits) valid = false
+            for (j in 4 until 6) if ((bytes[i + j].toInt() and 0xff).toChar() !in letters) valid = false
+            for (j in 6 until 14) if ((bytes[i + j].toInt() and 0xff).toChar() !in digits) valid = false
+            if (valid) return String(bytes, i, 14, Charsets.US_ASCII)
+        }
+        return null
+    }
 
     private fun readU16BE(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
