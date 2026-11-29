@@ -18,7 +18,7 @@ object BiosInspector {
         fun asText(): String = buildString {
             appendLine("BIOSPS — FILE REPORT")
             appendLine("Файл: $fileName")
-            appendLine("Размер: ${formatSize(sizeBytes)}")
+            appendLine("Размер: ${BiosInspector.formatSize(sizeBytes)}")
             appendLine("Тип: $detectedType")
             appendLine("Платформа: $platformHint")
             details.forEach { appendLine(it) }
@@ -130,9 +130,18 @@ object BiosInspector {
     }
 
     private fun findScph(bytes: ByteArray): String? {
-        val text = ascii(bytes, 0, bytes.size)
-        val match = Regex("SCPH-[0-9]{4,5}").find(text)
-        return match?.value
+        val prefix = byteArrayOf(0x53, 0x43, 0x50, 0x48, 0x2d)
+        for (i in 0..(bytes.size - prefix.size - 4).coerceAtLeast(-1)) {
+            var matches = true
+            for (j in prefix.indices) if (bytes[i + j] != prefix[j]) { matches = false; break }
+            if (!matches) continue
+            var end = i + prefix.size
+            while (end < bytes.size && end < i + prefix.size + 5 &&
+                (bytes[end].toInt() and 0xff) in 48..57) end++
+            val digits = end - (i + prefix.size)
+            if (digits in 4..5) return String(bytes, i, prefix.size + digits, Charsets.US_ASCII)
+        }
+        return null
     }
 
     private fun ascii(bytes: ByteArray, start: Int, end: Int): String =
