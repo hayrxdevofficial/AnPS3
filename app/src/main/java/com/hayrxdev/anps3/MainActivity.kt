@@ -250,91 +250,90 @@ private fun AnPSApp() {
                 if (selected >= 0) Color(0xFF173D64) else Color(0xFF142B49),
                 Color(0xFF0B1424), Color(0xFF070C15)
             )))) {
-            AnimatedVisibility(visible = !startupScreen, enter = fadeIn(tween(450)) + slideInVertically(initialOffsetY = { it / 18 }, animationSpec = tween(450))) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
-                AnimatedVisibility(visible = revealHeader, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { -it / 5 })) {
-                Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("AnPS", fontSize = 29.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("Добро пожаловать, $activeProfile", fontSize = 11.sp, color = Color(0xFF9CB8D6))
-                    }
-                    OutlinedButton(onClick = { showPlatformPicker = true }) { Text("PS: $selectedPlatform ▾") }
-                    OutlinedButton(onClick = { showStore = true }) { Text("Магазин") }
-                    val accountInteraction = remember { MutableInteractionSource() }
-                    val accountHovered by accountInteraction.collectIsHoveredAsState()
-                    val accountHighlighted = accountHovered || focusedControl == "account"
-                    IconButton(
-                        onClick = { showAccount = true },
-                        interactionSource = accountInteraction,
-                        modifier = Modifier
-                            .hoverable(accountInteraction)
-                            .onFocusChanged { if (it.isFocused) focusedControl = "account" else if (focusedControl == "account") focusedControl = "" }
-                            .border(if (accountHighlighted) BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))
-                    ) {
-                        Icon(Icons.Default.Person, "Аккаунт", tint = Color.White)
-                    }
-                    val settingsInteraction = remember { MutableInteractionSource() }
-                    val settingsHovered by settingsInteraction.collectIsHoveredAsState()
-                    val settingsHighlighted = settingsHovered || focusedControl == "settings"
-                    IconButton(
-                        onClick = { showSettings = true },
-                        interactionSource = settingsInteraction,
-                        modifier = Modifier
-                            .hoverable(settingsInteraction)
-                            .onFocusChanged { if (it.isFocused) focusedControl = "settings" else if (focusedControl == "settings") focusedControl = "" }
-                            .border(if (settingsHighlighted) BorderStroke(2.dp, Color(0xFF55B7FF)) else BorderStroke(1.dp, Color(0x334B91C8)), RoundedCornerShape(12.dp))
-                    ) {
-                        Icon(Icons.Default.Settings, "Настройки", tint = Color.White)
-                    }
-                }
-                }
+            AnimatedVisibility(
+                visible = !startupScreen,
+                enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 24 }, animationSpec = tween(500))
+            ) {
+                val platformGames = games.filter { it.extension == selectedPlatform }
+                val featuredGame = platformGames.firstOrNull { games.indexOf(it) == selected }
+                    ?: platformGames.firstOrNull()
 
-                AnimatedVisibility(visible = revealLibrary, modifier = Modifier.weight(1f), enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 10 })) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    if (games.none { it.extension == selectedPlatform }) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("ТВОЯ ИГРОВАЯ БИБЛИОТЕКА", color = Color(0xFFBBD7F5), fontSize = 13.sp, letterSpacing = 2.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Text(when (selectedPlatform) { "PS1" -> "Добавь папку с CUE и всеми BIN-дорожками"; "PS2" -> "Добавь ISO, CHD, CSO, ISZ или ELF"; else -> "Модуль $selectedPlatform пока экспериментальный" }, color = Color(0xFF8FA8C5), fontSize = 15.sp)
+                Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 14.dp)) {
+                    AnimatedVisibility(visible = revealHeader, enter = fadeIn(tween(450)) + slideInVertically(initialOffsetY = { -it / 4 })) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text("AnPS", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                                Text("Добро пожаловать, $activeProfile", color = Color(0xFFA8BBD3), fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.width(30.dp))
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf("PS1", "PS2", "PS3", "PS4").forEach { platform ->
+                                    val active = selectedPlatform == platform
+                                    Surface(
+                                        onClick = {
+                                            selectedPlatform = platform
+                                            prefs.edit().putString("platform", platform).apply()
+                                            selected = games.indexOfFirst { it.extension == platform }
+                                        },
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = if (active) Color(0xFF315F91) else Color.Transparent,
+                                        border = BorderStroke(1.dp, if (active) Color(0xFF8CCBFF) else Color(0x335E82AA))
+                                    ) {
+                                        Text(platform, modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
+                                            color = if (active) Color.White else Color(0xFFA9BBD0), fontSize = 12.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { showStore = true }) { Text("Магазин", color = Color(0xFFB8D7F5)) }
+                            TextButton(onClick = { showAccount = true }) { Text("Профиль", color = Color(0xFFB8D7F5)) }
+                            TextButton(onClick = { showSettings = true }) { Text("Настройки", color = Color(0xFFB8D7F5)) }
                         }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 132.dp),
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(vertical = 18.dp, horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(22.dp)
-                        ) {
-                            items(games.filter { it.extension == selectedPlatform }) { game ->
-                                val index = games.indexOf(game)
-                                val gameInteraction = remember { MutableInteractionSource() }
-                                val gameHovered by gameInteraction.collectIsHoveredAsState()
-                                var gameFocused by remember { mutableStateOf(false) }
-                                val isHighlighted = selected == index || gameHovered || gameFocused
-                                val scale by animateFloatAsState(if (isHighlighted) 1.08f else 1f, label = "tileScale")
-                                Column(
-                                    Modifier
-                                        .scale(scale)
-                                        .hoverable(gameInteraction)
-                                        .onFocusChanged { gameFocused = it.isFocused }
-                                        .focusable()
-                                        .clickable {
-                                            selected = index
-                                            if (soundEnabled) playSound(context, R.raw.snd_cursor)
+                    }
+
+                    AnimatedVisibility(visible = revealLibrary, modifier = Modifier.weight(1f), enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 12 })) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                            if (featuredGame?.coverUri != null) {
+                                AsyncImage(model = featuredGame.coverUri, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            }
+                            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                                0f to Color(0xF5081426), 0.48f to Color(0xCC081426), 1f to Color(0x33081426))))
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22050A12), Color(0xFF080F1C)))))
+                            if (featuredGame == null) {
+                                Column(Modifier.fillMaxWidth(0.72f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                                    Text("ИГРОВАЯ БИБЛИОТЕКА", color = Color(0xFF8FC9FF), fontSize = 12.sp, letterSpacing = 3.sp)
+                                    Text("Твоя следующая\nигра начинается здесь", color = Color.White, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold)
+                                    Text(when (selectedPlatform) {
+                                        "PS1" -> "Добавь папку с CUE и BIN-дорожками, чтобы начать."
+                                        "PS2" -> "Добавь ISO, CHD, CSO, ISZ или ELF."
+                                        else -> "Добавь файл игры. Поддержка запуска зависит от готовности движка."
+                                    }, color = Color(0xFFB2C4D9), fontSize = 14.sp)
+                                    Button(onClick = {
+                                        if (selectedPlatform == "PS1") ps1FolderPicker.launch(null)
+                                        else genericGamePicker.launch(arrayOf("*/*"))
+                                    }, shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF4FF), contentColor = Color(0xFF10243B))) {
+                                        Icon(Icons.Default.Add, null)
+                                        Spacer(Modifier.width(7.dp))
+                                        Text("Добавить игру", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            } else {
+                                Column(Modifier.fillMaxWidth(0.68f).padding(start = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("ИЗ ТВОЕЙ БИБЛИОТЕКИ  •  $selectedPlatform", color = Color(0xFF9BCFFF), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                                    Text(featuredGame.name, color = Color.White, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text("Выбрана в твоей игровой коллекции", color = Color(0xFFB6C7DB), fontSize = 13.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(onClick = {
+                                            val game = featuredGame
                                             if (game.extension == "PS1" && game.cueUri != null) {
-                                                context.startActivity(
-                                                    Intent(context, Ps1EmulatorActivity::class.java).apply {
-                                                        putExtra("binUri", game.uri.toString())
-                                                        putExtra("cueUri", game.cueUri.toString())
-                                                    }
-                                                )
+                                                context.startActivity(Intent(context, Ps1EmulatorActivity::class.java).apply {
+                                                    putExtra("binUri", game.uri.toString()); putExtra("cueUri", game.cueUri.toString())
+                                                })
                                             } else if (game.extension == "PS2") {
-                                                context.startActivity(
-                                                    Intent(context, Ps2EmulatorActivity::class.java).apply {
-                                                        putExtra("gameUri", game.uri.toString())
-                                                    }
-                                                )
+                                                context.startActivity(Intent(context, Ps2EmulatorActivity::class.java).apply { putExtra("gameUri", game.uri.toString()) })
                                             } else if (game.extension == "PS3" || game.extension == "PS4") {
                                                 biosLoading = true
                                                 scope.launch {
@@ -345,77 +344,73 @@ private fun AnPSApp() {
                                                     showBiosViewer = true
                                                 }
                                             } else {
-                                                android.widget.Toast.makeText(context, "${game.extension}: игровой движок ещё не подключён. Игра сохранена в библиотеке.", android.widget.Toast.LENGTH_LONG).show()
+                                                android.widget.Toast.makeText(context, "${game.extension}: игровой движок ещё не подключён.", android.widget.Toast.LENGTH_LONG).show()
                                             }
-                                        },
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                                        shape = RoundedCornerShape(18.dp),
-                                        color = Color(0xFF1A3454),
-                                        border = if (isHighlighted)
-                                            BorderStroke(3.dp, Brush.linearGradient(listOf(Color(0xFFB8E4FF), Color(0xFF42A5FF), Color(0xFF8BD5FF))))
-                                        else BorderStroke(1.dp, Color(0x665F91C5)),
-                                        shadowElevation = if (isHighlighted) 24.dp else 3.dp
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            if (game.coverUri != null) {
-                                                AsyncImage(model = game.coverUri, contentDescription = "Обложка ${game.name}", modifier = Modifier.fillMaxSize())
-                                            } else {
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Icon(Icons.Default.Gamepad, null, tint = Color(0xFFB9DCFF), modifier = Modifier.size(42.dp))
-                                                    Spacer(Modifier.height(8.dp))
-                                                    Text(game.extension, color = Color(0xFF8FBCEB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }, shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF4FF), contentColor = Color(0xFF10243B))) {
+                                            Icon(Icons.Default.Gamepad, null); Spacer(Modifier.width(8.dp)); Text("Играть", fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(onClick = { biosReport = "Игра: ${featuredGame.name}\nПлатформа: ${featuredGame.extension}"; showBiosViewer = true },
+                                            shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(0xFF8DBCE8))) {
+                                            Text("Информация", color = Color.White)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = revealAddButton, enter = fadeIn(tween(450)) + slideInVertically(initialOffsetY = { it / 5 })) {
+                        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("ТВОИ ИГРЫ", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    if (selectedPlatform == "PS1") ps1FolderPicker.launch(null)
+                                    else genericGamePicker.launch(arrayOf("*/*"))
+                                }) {
+                                    Icon(Icons.Default.Add, null, tint = Color(0xFF9BCFFF)); Text("Добавить", color = Color(0xFF9BCFFF))
+                                }
+                            }
+                            if (platformGames.isEmpty()) {
+                                Text("Здесь появятся добавленные игры", color = Color(0xFF8197B1), fontSize = 12.sp)
+                            } else {
+                                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(end = 12.dp)) {
+                                    items(platformGames) { game ->
+                                        val gameIndex = games.indexOf(game)
+                                        val active = featuredGame == game
+                                        val interaction = remember { MutableInteractionSource() }
+                                        val hovered by interaction.collectIsHoveredAsState()
+                                        Surface(modifier = Modifier.width(158.dp).height(94.dp).hoverable(interaction).clickable {
+                                            selected = gameIndex
+                                            if (soundEnabled) playSound(context, R.raw.snd_cursor)
+                                        }, shape = RoundedCornerShape(10.dp), color = Color(0xFF172A42),
+                                            border = BorderStroke(if (active || hovered) 2.dp else 1.dp,
+                                                if (active || hovered) Color(0xFF8CCBFF) else Color(0x446C91B8)),
+                                            shadowElevation = if (active || hovered) 10.dp else 2.dp) {
+                                            Box(Modifier.fillMaxSize()) {
+                                                if (game.coverUri != null) {
+                                                    AsyncImage(model = game.coverUri, contentDescription = game.name, modifier = Modifier.fillMaxSize(),
+                                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                } else {
+                                                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Icon(Icons.Default.Gamepad, null, tint = Color(0xFFB7D9FA), modifier = Modifier.size(27.dp))
+                                                        Text(game.extension, color = Color(0xFFA6C9ED), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                                Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+                                                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE9000814))))
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                                    Text(game.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 }
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(9.dp))
-                                    Text(game.name, color = if (isHighlighted) Color.White else Color(0xFFC4D4E8),
-                                        fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
                 }
-
-                }
-                val chosen = games.getOrNull(selected)
-                if (chosen != null) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(chosen.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text("Выбрано • ${chosen.extension}", color = Color(0xFF9CB8D6), fontSize = 12.sp)
-                    }
-                }
-
-                AnimatedVisibility(visible = revealAddButton, enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 })) {
-                val addInteraction = remember { MutableInteractionSource() }
-                val addHovered by addInteraction.collectIsHoveredAsState()
-                val addHighlighted = addHovered || focusedControl == "add"
-                Button(
-                    onClick = { if (selectedPlatform == "PS1") ps1FolderPicker.launch(null) else genericGamePicker.launch(arrayOf("*/*")) },
-                    interactionSource = addInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 18.dp)
-                        .height(58.dp)
-                        .hoverable(addInteraction)
-                        .onFocusChanged { if (it.isFocused) focusedControl = "add" else if (focusedControl == "add") focusedControl = "" },
-                    shape = RoundedCornerShape(17.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2365A4),
-                        contentColor = Color.White
-                    ),
-                    border = BorderStroke(2.dp, if (addHighlighted) Color(0xFF55B7FF) else Color(0x6655B7FF)),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 5.dp)
-                ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(23.dp))
-                    Spacer(Modifier.width(9.dp))
-                    Text("Add App", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                }
-            }
             }
 
             if (pressedButtons.isNotEmpty() && !startupScreen) {
