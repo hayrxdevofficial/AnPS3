@@ -139,6 +139,7 @@ class Ps2EmulatorActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Ps2EmulatorScreen(
     gameUri: Uri?,
