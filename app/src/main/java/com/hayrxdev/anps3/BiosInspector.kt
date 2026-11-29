@@ -84,6 +84,13 @@ object BiosInspector {
                 183 -> "AArch64"
                 else -> "ELF: поколение не установлено"
             }
+            if (machine == 21) {
+                val ppuOk = Ps3CoreDiagnostics.runPpuSmokeTestSafely()
+                details += "PS3 PPU core: " + if (ppuOk) "базовая проверка инструкции пройдена" else "проверка недоступна или завершилась ошибкой"
+                details += "Это проверка CPU-интерпретатора, не запуск выбранного ELF"
+            } else if (machine == 62) {
+                details += "PS4: распознана архитектура x86-64; CPU-эмулятор и загрузчик PS4 ещё не подключены"
+            }
         } else if (bytes.size >= 4 && bytes[0] == 0x7f.toByte() && bytes[1] == 0x50.toByte() &&
             bytes[2] == 0x4b.toByte() && bytes[3] == 0x47.toByte()) {
             type = "Sony PKG container"
